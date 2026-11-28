@@ -43,33 +43,33 @@
 <text class="axlab" transform="translate(18 228.0) rotate(-90)" text-anchor="middle">Peak memory (log scale)</text>
 <polyline class="ref" points="320.0,360.0 560.0,157.5"/>
 <text class="val" x="436.2" y="280.5">file size (1×)</text>
-<polyline points="133.5,298.5 238.5,297.0 339.3,281.0 443.3,234.0 547.6,163.2" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="298.5" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 5 MB</title></circle>
-<circle cx="238.5" cy="297.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 5.2 MB</title></circle>
+<polyline points="133.5,297.7 238.5,296.3 339.3,281.0 443.3,234.0 547.6,163.1" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="297.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 5.1 MB</title></circle>
+<circle cx="238.5" cy="296.3" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 5.3 MB</title></circle>
 <circle cx="339.3" cy="281.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 7.9 MB</title></circle>
 <circle cx="443.3" cy="234.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 27 MB</title></circle>
-<circle cx="547.6" cy="163.2" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 172 MB</title></circle>
-<polyline points="133.5,299.3 238.5,297.0 339.3,282.0 443.3,231.6 547.6,153.3" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="299.3" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 4.9 MB</title></circle>
-<circle cx="238.5" cy="297.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 5.2 MB</title></circle>
-<circle cx="339.3" cy="282.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 7.7 MB</title></circle>
-<circle cx="443.3" cy="231.6" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 29 MB</title></circle>
-<circle cx="547.6" cy="153.3" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 223 MB</title></circle>
-<polyline points="133.5,300.9 238.5,300.1 339.3,285.1 443.3,244.4 547.6,163.3" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="300.9" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 4.7 MB</title></circle>
-<circle cx="238.5" cy="300.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 4.8 MB</title></circle>
-<circle cx="339.3" cy="285.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 7.1 MB</title></circle>
-<circle cx="443.3" cy="244.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 21 MB</title></circle>
-<circle cx="547.6" cy="163.3" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 172 MB</title></circle>
-<rect x="572" y="141.3" width="10" height="10" rx="2" fill="var(--s2)"/>
-<text class="lab" x="588" y="150.3">To Factur-X</text>
-<text class="val" x="588" y="164.3">223 MB</text>
-<rect x="572" y="171.3" width="10" height="10" rx="2" fill="var(--s1)"/>
-<text class="lab" x="588" y="180.3">To UBL</text>
-<text class="val" x="588" y="194.3">172 MB</text>
-<rect x="572" y="201.3" width="10" height="10" rx="2" fill="var(--s3)"/>
-<text class="lab" x="588" y="210.3">To FatturaPA</text>
-<text class="val" x="588" y="224.3">172 MB</text>
+<circle cx="547.6" cy="163.1" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 173 MB</title></circle>
+<polyline points="133.5,297.7 238.5,296.3 339.3,281.0 443.3,231.3 547.6,153.5" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="297.7" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 5.1 MB</title></circle>
+<circle cx="238.5" cy="296.3" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 5.3 MB</title></circle>
+<circle cx="339.3" cy="281.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 7.9 MB</title></circle>
+<circle cx="443.3" cy="231.3" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 29 MB</title></circle>
+<circle cx="547.6" cy="153.5" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 222 MB</title></circle>
+<polyline points="133.5,299.3 238.5,298.5 339.3,283.5 443.3,244.0 547.6,163.1" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="299.3" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 4.9 MB</title></circle>
+<circle cx="238.5" cy="298.5" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 5 MB</title></circle>
+<circle cx="339.3" cy="283.5" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 7.4 MB</title></circle>
+<circle cx="443.3" cy="244.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 21 MB</title></circle>
+<circle cx="547.6" cy="163.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 173 MB</title></circle>
+<rect x="572" y="141.5" width="10" height="10" rx="2" fill="var(--s2)"/>
+<text class="lab" x="588" y="150.5">To Factur-X</text>
+<text class="val" x="588" y="164.5">222 MB</text>
+<rect x="572" y="171.5" width="10" height="10" rx="2" fill="var(--s3)"/>
+<text class="lab" x="588" y="180.5">To FatturaPA</text>
+<text class="val" x="588" y="194.5">173 MB</text>
+<rect x="572" y="201.5" width="10" height="10" rx="2" fill="var(--s1)"/>
+<text class="lab" x="588" y="210.5">To UBL</text>
+<text class="val" x="588" y="224.5">173 MB</text>
 <rect x="24" y="69" width="10" height="10" rx="2" fill="var(--s1)"/>
 <text class="lab" x="40" y="78">To UBL</text>
 <rect x="107.2" y="69" width="10" height="10" rx="2" fill="var(--s2)"/>

@@ -22,7 +22,7 @@ measured; the test setup is described [at the end](#how-this-was-measured).
   traffic. When memory is fully booked, new invoices wait their turn instead
   of failing.
 - **Small invoices stay fast beside large ones.** One worker is kept free
-  for small invoices, so they are answered in about 3 ms while 15 MB
+  for small invoices, so they are answered in about 2 ms while 15 MB
   invoices are converted ([details](#mixed-invoice-sizes)).
 
 ## Throughput
@@ -34,14 +34,18 @@ a UBL invoice:
 
 | Invoice | File size | To UBL | To XRechnung | To Peppol | To Factur-X | To FatturaPA |
 |---|---:|---:|---:|---:|---:|---:|
-| Typical (3 lines) | 16 KB | 17,900 /s | 17,200 /s | 18,100 /s | 18,600 /s | 20,600 /s |
-| 100 lines | 165 KB | 2,430 /s | 2,430 /s | 2,430 /s | 2,440 /s | 2,680 /s |
-| 1,000 lines | 1.5 MB | 286 /s | 288 /s | 288 /s | 291 /s | 317 /s |
-| 10,000 lines | 15 MB | 29 /s | 29 /s | 29 /s | 29 /s | 32 /s |
+| Typical (3 lines) | 16 KB | 17,500 /s | 17,800 /s | 17,500 /s | 17,900 /s | 20,300 /s |
+| 100 lines | 165 KB | 2,340 /s | 2,360 /s | 2,360 /s | 2,370 /s | 2,590 /s |
+| 1,000 lines | 1.5 MB | 208 /s | 206 /s | 206 /s | 212 /s | 229 /s |
+| 10,000 lines | 15 MB | 21.5 /s | 21.6 /s | 21.6 /s | 21.8 /s | 23.4 /s |
 
 Processing cost grows with file size: from about 100 KB up, an invoice ten
 times larger takes about ten times longer. Converting to FatturaPA is about
 10% faster than to the other formats; the other four cost the same.
+Invoices of 256 KB or more run on three of the four workers, because one is
+kept free for small invoices ([details](#mixed-invoice-sizes)); with
+`KRAB_SMALL_BYTES` above the largest invoice they use all four and run about
+30% faster.
 
 ### Every format pair
 
@@ -51,19 +55,19 @@ compare the same content in each format:
 
 | Typical invoice, from ↓ to → | UBL | XRechnung | Peppol | Factur-X | FatturaPA |
 |---|---:|---:|---:|---:|---:|
-| UBL (16 KB) | 17,900 | 17,200 | 18,100 | 18,600 | 20,600 |
-| XRechnung (14 KB) | 20,000 | 19,800 | 19,900 | 20,300 | 25,200 |
-| Peppol (14 KB) | 20,400 | 20,300 | 20,600 | 20,800 | 24,300 |
-| Factur-X (17 KB) | 20,200 | 20,100 | 20,200 | 20,700 | 24,300 |
-| FatturaPA (4 KB) | 46,300 | refused\* | refused\* | 48,000 | 48,700 |
+| UBL (16 KB) | 17,500 | 17,800 | 17,500 | 17,900 | 20,300 |
+| XRechnung (14 KB) | 19,800 | 19,800 | 19,800 | 20,300 | 23,900 |
+| Peppol (14 KB) | 20,100 | 20,100 | 20,000 | 20,300 | 24,000 |
+| Factur-X (17 KB) | 20,000 | 20,100 | 19,600 | 20,300 | 23,800 |
+| FatturaPA (4 KB) | 45,700 | refused\* | refused\* | 47,800 | 47,000 |
 
 | 1,000 lines, from ↓ to → | UBL | XRechnung | Peppol | Factur-X | FatturaPA |
 |---|---:|---:|---:|---:|---:|
-| UBL (1.5 MB) | 286 | 288 | 288 | 291 | 317 |
-| XRechnung (1.3 MB) | 328 | 328 | 325 | 327 | 365 |
-| Peppol (1.3 MB) | 325 | 323 | 329 | 334 | 368 |
-| Factur-X (1.9 MB) | 308 | 309 | 311 | 313 | 345 |
-| FatturaPA (0.4 MB) | 722 | refused\* | refused\* | 711 | 747 |
+| UBL (1.5 MB) | 208 | 206 | 206 | 212 | 229 |
+| XRechnung (1.3 MB) | 238 | 238 | 236 | 244 | 264 |
+| Peppol (1.3 MB) | 237 | 236 | 235 | 242 | 266 |
+| Factur-X (1.9 MB) | 224 | 224 | 224 | 229 | 253 |
+| FatturaPA (0.4 MB) | 519 | refused\* | refused\* | 519 | 522 |
 
 The **source format** sets the cost; the target barely matters. Reading
 UBL, XRechnung, Peppol or Factur-X costs about the same per invoice line.
@@ -80,11 +84,11 @@ Engine time per invoice, without HTTP, measured with
 
 | Format | Read, typical | Write, typical | Read, 100 lines | Write, 100 lines |
 |---|---:|---:|---:|---:|
-| UBL | 119 µs | 42 µs | 1.26 ms | 0.40 ms |
-| XRechnung | 92 µs | 45 µs | 0.94 ms | 0.40 ms |
-| Peppol | 96 µs | 42 µs | 1.01 ms | 0.41 ms |
-| Factur-X | 93 µs | 39 µs | 0.94 ms | 0.36 ms |
-| FatturaPA | 31 µs | 24 µs | 0.32 ms | 0.27 ms |
+| UBL | 117 µs | 41 µs | 1.14 ms | 0.36 ms |
+| XRechnung | 88 µs | 44 µs | 0.92 ms | 0.36 ms |
+| Peppol | 89 µs | 41 µs | 0.90 ms | 0.39 ms |
+| Factur-X | 98 µs | 38 µs | 0.94 ms | 0.35 ms |
+| FatturaPA | 29 µs | 23 µs | 0.31 ms | 0.25 ms |
 
 Reading the input is about three quarters of a conversion. Writes start
 from the same invoice, read from UBL. Through the HTTP service a typical
@@ -98,9 +102,9 @@ For planning, converting UBL to XRechnung with one worker on one core:
 | Invoice | Per second | Per hour |
 |---|---:|---:|
 | Typical (16 KB) | ~4,400 | ~16 million |
-| 100 lines (165 KB) | ~640 | ~2.3 million |
-| 1,000 lines (1.5 MB) | ~75 | ~270,000 |
-| 10,000 lines (15 MB) | ~7.5 | ~27,000 |
+| 100 lines (165 KB) | ~630 | ~2.3 million |
+| 1,000 lines (1.5 MB) | ~74 | ~270,000 |
+| 10,000 lines (15 MB) | ~7.4 | ~27,000 |
 
 ## Scalability
 
@@ -112,23 +116,24 @@ UBL to XRechnung, one worker per core:
 
 | CPU cores | Typical invoice (16 KB) | 100-line invoice (165 KB) |
 |---|---:|---:|
-| 1 | 4,416 /s (1.0×) | 638 /s (1.0×) |
-| 2 | 8,813 /s (2.0×) | 1,254 /s (2.0×) |
-| 3 | 13,235 /s (3.0×) | 1,829 /s (2.9×) |
-| 4 | 17,173 /s (3.9×) | 2,422 /s (3.8×) |
-| 5 | 19,005 /s (4.3×)\* | 2,944 /s (4.6×) |
-| 6 | 21,755 /s (4.9×)\* | 3,527 /s (5.5×) |
-| 7 | 24,873 /s (5.6×)\* | 4,101 /s (6.4×) |
-| 8 | 29,860 /s (6.8×)\* | 4,553 /s (7.1×) |
+| 1 | 4,361 /s (1.0×) | 629 /s (1.0×) |
+| 2 | 8,598 /s (2.0×) | 1,218 /s (1.9×) |
+| 3 | 12,789 /s (2.9×) | 1,774 /s (2.8×) |
+| 4 | 16,984 /s (3.9×) | 2,359 /s (3.7×) |
+| 5 | 18,618 /s (4.3×)\* | 2,895 /s (4.6×) |
+| 6 | 20,900 /s (4.8×)\* | 3,435 /s (5.5×) |
+| 7 | 23,801 /s (5.5×)\* | 3,999 /s (6.4×) |
+| 8 | 28,994 /s (6.6×)\* | 4,446 /s (7.1×) |
 
 Each added core adds close to one core's worth of throughput. With the
 100-line invoice the service kept every core busy at every step: 8 cores
-deliver 7.1× one core, because each invoice costs about 11% more CPU time
+deliver 7.1× one core, because each invoice costs about 13% more CPU time
 when all cores run at once (lower all-core clock, shared cache). \*With the
 typical invoice the test tool, which ran on the cores the service did not
 use, could no longer keep the service busy from 5 cores up (about 80% busy).
-Its CPU cost per invoice stayed at 0.22 ms throughout, so the typical
-invoice scales like the 100-line one.
+Its CPU cost per invoice stayed at 0.22–0.24 ms throughout, so the
+typical invoice scales like the 100-line one. Both invoices are below
+256 KB, so no worker is kept free in this test.
 
 ### More instances
 
@@ -145,11 +150,11 @@ Time to convert a single invoice, end to end, with the command-line tool:
 
 | Invoice | File size | To UBL | To Factur-X | To FatturaPA |
 |---|---:|---:|---:|---:|
-| Typical | 16 KB | 1.4 ms | 1.4 ms | 1.3 ms |
-| 100 lines | 165 KB | 2.9 ms | 2.9 ms | 2.7 ms |
-| 1,000 lines | 1.5 MB | 16 ms | 15 ms | 14 ms |
+| Typical | 16 KB | 1.3 ms | 1.3 ms | 1.3 ms |
+| 100 lines | 165 KB | 2.8 ms | 2.8 ms | 2.6 ms |
+| 1,000 lines | 1.5 MB | 15 ms | 15 ms | 14 ms |
 | 10,000 lines | 15 MB | 0.14 s | 0.14 s | 0.13 s |
-| 100,000 lines | 152 MB | 1.28 s | 1.25 s | 1.15 s |
+| 100,000 lines | 152 MB | 1.27 s | 1.26 s | 1.15 s |
 
 XRechnung and Peppol take the same time as UBL (within 3%). For invoices
 under ~100 KB the time is mostly the ~1.3 ms the program takes to start.
@@ -186,8 +191,8 @@ Peak memory of the command-line tool converting one UBL invoice:
 
 | Invoice | File size | Peak memory |
 |---|---:|---:|
-| Up to 100 lines | ≤ 165 KB | 4.5–5 MB |
-| 1,000 lines | 1.5 MB | 7–8 MB |
+| Up to 100 lines | ≤ 165 KB | 5–5.5 MB |
+| 1,000 lines | 1.5 MB | 7.5–8 MB |
 | 10,000 lines | 15 MB | 21–29 MB |
 | 100,000 lines | 152 MB | 170–225 MB |
 
@@ -203,8 +208,8 @@ per byte depends mostly on the **input format**:
 
 | Input format | Peak memory per request (Docker image) | Linux build |
 |---|---:|---:|
-| FatturaPA | up to 3.7× file size | up to 4.7× |
-| UBL, XRechnung, Peppol | up to 2.3× | up to 3.2× |
+| FatturaPA | up to 3.6× file size | up to 4.7× |
+| UBL, XRechnung, Peppol | up to 2.6× | up to 2.9× |
 | Factur-X | up to 2.2× | up to 2.5× |
 
 Worst output format for each input, invoices of 1 MB and up, single request
@@ -214,19 +219,20 @@ needs 15 MB), so the converted result is many times larger than the upload;
 Factur-X is the largest output, so FatturaPA → Factur-X is the worst route.
 The Docker image (musl) uses noticeably less memory than the standard Linux
 (glibc) build, whose allocator keeps more of the memory a conversion frees;
-idle, the Docker image needs 3.9 MB and the Linux build 5.0 MB. Invoices
+idle, the Docker image needs 3.9 MB and the Linux build 5.2 MB. Invoices
 under 1 MB show higher multiples, but only by a few MB in absolute terms: a
-0.4 MB FatturaPA invoice converted to Factur-X peaked at 6.9× (2.7 MB). For
+0.4 MB FatturaPA invoice converted to Factur-X peaked at 6.8× (2.5 MB). For
 an invoice of 10,000 lines (13–18 MB) the Docker image needs 1.1–1.7× the
-file size, and 1.6–3.7× for the same invoice as FatturaPA (3.9 MB).
+file size, and 1.7–3.6× for the same invoice as FatturaPA (3.9 MB).
 
 ![Memory stays bounded under load](perf/concurrency-memory.svg)
 
 The service converts as many invoices at the same time as it has workers
-(one per CPU core by default). Additional invoices wait in line holding only
-their upload, so once every worker is busy each waiting invoice adds about
-its file size: with 4 workers, 15 MB invoices sent at once used 22 MB for
-one, 83 MB for four, 142 MB for eight and 244 MB for sixteen. The memory
+(one per CPU core by default), large ones on all workers but one.
+Additional invoices wait in line holding only their upload, so once the
+workers are busy each waiting invoice adds about its file size: with 4
+workers, 15 MB invoices sent at once used 22 MB for one, 66 MB for four,
+124 MB for eight and 241 MB for sixteen. The memory
 budget below caps the total.
 
 ### Overload behavior
@@ -241,7 +247,7 @@ can't be exhausted by traffic.
 In a test with a deliberately small 300 MB budget and eight 15 MB invoices
 sent at once, the budget admitted three at a time. All eight were converted
 successfully within 0.5 s, the later ones after waiting their turn, and the
-service peaked at 140 MB.
+service peaked at 127 MB.
 
 The only invoices rejected are those that could never fit: **larger than
 1/6 of the memory budget**. These receive HTTP `413`. With the default
@@ -265,8 +271,8 @@ and how many large invoices run at once).
 | Scenario | Largest invoice | Suggested container | Expected capacity |
 |---|---|---|---|
 | Standard e-invoicing | up to 1 MB | 1–2 cores, 256 MB | thousands of typical invoices per second |
-| Mixed, occasional large invoices | up to 20 MB | 4 cores, 1 GB | ~17,000 typical invoices/s; four 20 MB invoices in parallel |
-| Bulk / very large documents | up to 100 MB | 4 cores, 5 GB (3.5 GB with `KRAB_MEM_BLOWUP=4`) | four 100 MB invoices in parallel, ~1 s each |
+| Mixed, occasional large invoices | up to 20 MB | 4 cores, 1 GB | ~17,000 typical invoices/s; three 20 MB invoices in parallel, the fourth worker kept for small ones |
+| Bulk / very large documents | up to 100 MB | 4 cores, 5 GB (3.5 GB with `KRAB_MEM_BLOWUP=4`) | four 100 MB invoices in parallel with `KRAB_SMALL_BYTES` above 100 MB (three by default), ~1 s each |
 
 Defaults adapt to the container's CPU and memory limits automatically. To
 override them, set the environment variables below; see the
@@ -291,11 +297,11 @@ override them, set the environment variables below; see the
 
 ![Small invoices beside large ones](perf/mixed-workload.svg)
 
-| Typical invoice, 4 workers, 4 vCPU container | Invoices per second | Median response | Slowest 1% |
+| Typical invoice, 4 cores | Invoices per second | Median response | Slowest 1% |
 |---|---:|---:|---:|
-| Only typical invoices | 8,100 | 0.9 ms | 2.4 ms |
-| While eight 15 MB invoices are being converted, before | 51 | 160 ms | 220 ms |
-| The same, with a worker kept free for small invoices | 2,150 | 3.0 ms | 12 ms |
+| Only typical invoices | 14,600 | 0.5 ms | 1.7 ms |
+| While eight 15 MB invoices are being converted, before | 56 | 142 ms | 159 ms |
+| The same, with a worker kept free for small invoices | 4,150 | 1.9 ms | 4.2 ms |
 
 Each worker converts one invoice at a time. Invoices of 256 KB or more
 (`KRAB_SMALL_BYTES`) take at most all workers but one, in arrival order, so
@@ -305,24 +311,18 @@ invoices took every worker and a typical invoice waited until one finished
 never affected.
 
 The price is one idle worker while only large invoices arrive: 15 MB
-invoices alone ran at 18.6 per second instead of 24 (−23%, about one worker
-in four). If you only convert large invoices in bulk, set
+invoices alone ran at 21.4 per second instead of 27.8 (−23%, about one
+worker in four). "Before" is the same build with `KRAB_SMALL_BYTES` above
+every invoice, which keeps no worker free. If you only convert large invoices in bulk, set
 `KRAB_SMALL_BYTES` above your largest invoice so they use every worker.
 With a single worker nothing is kept free.
-
-This before/after comparison was measured on a 4 vCPU container (both
-builds alternating on the same machine), not on the 8-core machine of the
-other sections. There, before this change, the same test gave 15,100
-typical invoices per second alone (0.5 ms median) and 59 per second
-(136 ms median, 150 ms slowest 1%) beside the large ones; `measure.py mixed`
-repeats it, including the large-only throughput.
 
 ## How this was measured
 
 | | |
 |---|---|
 | Hardware | AMD Ryzen 7 3700X (8 cores, 16 threads), 31 GB RAM, Linux 7.3; a desktop machine with the default `powersave` governor and boost on, otherwise idle |
-| Build | optimized release build (fat LTO) at commit `a1f82fc`, November 2026; memory per format also measured on the musl build used by the Docker image. The faster XML output comparison is older and, like the mixed-size comparison with a worker kept free, was measured on a 4 vCPU / 15 GB Linux container |
+| Build | optimized release build (fat LTO) at commit `676bb12` (a worker kept free for small invoices), November 2026; memory per format also measured on the musl build used by the Docker image. The faster XML output comparison is older and was measured on a 4 vCPU / 15 GB Linux container |
 | Service settings | defaults (memory budget half of RAM) unless stated; `KRAB_WORKERS` set to the number of cores. "4 cores" means the service pinned (`taskset`) to 4 physical cores with their second hardware threads left idle |
 | Test tool | [`oha`](https://github.com/hatoo/oha) HTTP load generator on the same machine, pinned to the cores the service did not use (at 8 cores it shared them), 32 parallel connections (8 for 10,000 lines and for the mixed test), 6–10 s per point after a 1 s warm-up; core scaling is the median of three runs. Command-line times with [`hyperfine`](https://github.com/sharkdp/hyperfine) (median, at least 20 runs); engine times with `criterion` |
 | Invoices | the EN 16931 example invoice (`testfiles/en16931-full-ubl.xml`, 16 KB, 3 lines) and copies with its lines repeated to 100, 1,000, 10,000 and 100,000 lines, each converted by `krab-cli` into the other four formats. Memory: one request on a fresh server, peak minus idle resident memory, every format pair at 1,000 and 10,000 lines |

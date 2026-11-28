@@ -23,12 +23,13 @@ OUT = Path(__file__).resolve().parent
 SIZES = [16_305, 165_265, 1_531_466, 15_202_467, 152_002_468]
 
 # Server: invoices per second on 4 workers (4 pinned physical cores),
-# 32 connections, from UBL, by invoice size.
+# 32 connections, from UBL, by invoice size. Invoices of 256 KB or more
+# (the 1,000-line one) run on 3 workers: one is kept free for small ones.
 SERVER_SIZES = SIZES[:3]
 SERVER_RPS = {
-    "To UBL / XRechnung": [17_879, 2_429, 286],
-    "To Factur-X": [18_589, 2_435, 291],
-    "To FatturaPA": [20_628, 2_677, 317],
+    "To UBL / XRechnung": [17_521, 2_341, 208],
+    "To Factur-X": [17_908, 2_371, 212],
+    "To FatturaPA": [20_274, 2_594, 229],
 }
 
 # Server: invoices per second by worker count (= pinned physical cores),
@@ -37,42 +38,43 @@ SERVER_RPS = {
 # the typical invoice; at 8 it shares the server's cores.
 CORES = [1, 2, 3, 4, 5, 6, 7, 8]
 CORE_RPS = {
-    "Typical invoice (16 KB)": [4_416, 8_813, 13_235, 17_173, 19_005, 21_755, 24_873, 29_860],
-    "100-line invoice (165 KB)": [638, 1_254, 1_829, 2_422, 2_944, 3_527, 4_101, 4_553],
+    "Typical invoice (16 KB)": [4_361, 8_598, 12_789, 16_984, 18_618, 20_900, 23_801, 28_994],
+    "100-line invoice (165 KB)": [629, 1_218, 1_774, 2_359, 2_895, 3_435, 3_999, 4_446],
 }
 
 # Single invoice, end-to-end time (command line, includes start-up), ms.
 ONE_MS = {
-    "To UBL": [1.43, 2.88, 15.78, 138.18, 1282.68],
-    "To Factur-X": [1.36, 2.88, 15.21, 138.82, 1246.56],
-    "To FatturaPA": [1.32, 2.74, 14.33, 126.01, 1147.43],
+    "To UBL": [1.32, 2.81, 15.37, 139.28, 1269.39],
+    "To Factur-X": [1.31, 2.83, 15.01, 137.07, 1256.80],
+    "To FatturaPA": [1.28, 2.64, 14.10, 127.08, 1147.89],
 }
 
 # Single invoice, peak memory (command line), MB.
 ONE_MB = {
-    "To UBL": [5.0, 5.2, 7.9, 27.0, 172.2],
-    "To Factur-X": [4.9, 5.2, 7.7, 28.8, 223.2],
-    "To FatturaPA": [4.7, 4.8, 7.1, 20.6, 172.1],
+    "To UBL": [5.1, 5.3, 7.9, 27.0, 172.6],
+    "To Factur-X": [5.1, 5.3, 7.9, 29.0, 222.3],
+    "To FatturaPA": [4.9, 5.0, 7.4, 20.8, 172.6],
 }
 
 # Server peak memory above idle (MB) with N large (15 MB) invoices sent at
-# once, 4 workers, UBL -> XRechnung, Linux build. Idle: 5 MB.
-CONCURRENT = [(1, 22), (2, 41), (4, 83), (8, 142), (16, 244)]
+# once, 4 workers (3 take large invoices), UBL -> XRechnung, Linux build.
+# Idle: 5 MB.
+CONCURRENT = [(1, 22), (2, 34), (4, 66), (8, 124), (16, 241)]
 
 # Server peak memory per request as a multiple of the invoice's file size,
 # worst output format, invoices of 1 MB and up, one request on a fresh
 # server (idle memory excluded). glibc = Linux build, musl = Docker image.
 FORMAT_BLOWUP = {
-    "glibc (Linux build)": {"FatturaPA": 4.7, "UBL, XRechnung, Peppol": 3.2, "Factur-X": 2.5},
-    "musl (Docker image)": {"FatturaPA": 3.7, "UBL, XRechnung, Peppol": 2.3, "Factur-X": 2.2},
+    "glibc (Linux build)": {"FatturaPA": 4.7, "UBL, XRechnung, Peppol": 2.9, "Factur-X": 2.5},
+    "musl (Docker image)": {"FatturaPA": 3.6, "UBL, XRechnung, Peppol": 2.6, "Factur-X": 2.2},
 }
 BLOWUP_DEFAULT = 6
 
 # Typical invoice latency (ms), alone vs. while large invoices are processed.
 HOL = {
-    "Typical invoices only": {"Median": 0.9, "Slowest 1%": 2.4},
-    "Beside large, before": {"Median": 160, "Slowest 1%": 220},
-    "Beside large, worker kept free": {"Median": 3.0, "Slowest 1%": 12},
+    "Typical invoices only": {"Median": 0.49, "Slowest 1%": 1.70},
+    "Beside large, before": {"Median": 141.58, "Slowest 1%": 159.25},
+    "Beside large, worker kept free": {"Median": 1.85, "Slowest 1%": 4.21},
 }
 
 # --------------------------------------------------------------------------
@@ -353,7 +355,7 @@ def mixed_workload():
     (OUT / "mixed-workload.svg").write_text(
         svg("\n".join(b) + "\n",
             "Small invoices beside large ones",
-            "4 workers, 4 vCPU container. Typical invoices alone vs. beside eight 15 MB invoices, before and after.",
+            "4-core server. Typical invoices alone vs. while eight 15 MB invoices are being converted.",
             h)
     )
 

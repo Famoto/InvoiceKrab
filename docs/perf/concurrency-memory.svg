@@ -39,17 +39,17 @@
 <path d="M108.8,320.0 V304.3 Q108.8,300.3 112.8,300.3 H176.8 Q180.8,300.3 180.8,304.3 V320.0 Z" fill="var(--s1)"><title>1 large invoices at once: 22 MB</title></path>
 <text class="val" x="144.8" y="292.3" text-anchor="middle">22 MB</text>
 <text class="lab" x="144.8" y="340" text-anchor="middle">1 at once</text>
-<path d="M238.4,320.0 V287.3 Q238.4,283.3 242.4,283.3 H306.4 Q310.4,283.3 310.4,287.3 V320.0 Z" fill="var(--s1)"><title>2 large invoices at once: 41 MB</title></path>
-<text class="val" x="274.4" y="275.3" text-anchor="middle">41 MB</text>
+<path d="M238.4,320.0 V293.5 Q238.4,289.5 242.4,289.5 H306.4 Q310.4,289.5 310.4,293.5 V320.0 Z" fill="var(--s1)"><title>2 large invoices at once: 34 MB</title></path>
+<text class="val" x="274.4" y="281.5" text-anchor="middle">34 MB</text>
 <text class="lab" x="274.4" y="340" text-anchor="middle">2 at once</text>
-<path d="M368.0,320.0 V249.6 Q368.0,245.6 372.0,245.6 H436.0 Q440.0,245.6 440.0,249.6 V320.0 Z" fill="var(--s1)"><title>4 large invoices at once: 83 MB</title></path>
-<text class="val" x="404.0" y="237.6" text-anchor="middle">83 MB</text>
+<path d="M368.0,320.0 V264.9 Q368.0,260.9 372.0,260.9 H436.0 Q440.0,260.9 440.0,264.9 V320.0 Z" fill="var(--s1)"><title>4 large invoices at once: 66 MB</title></path>
+<text class="val" x="404.0" y="252.9" text-anchor="middle">66 MB</text>
 <text class="lab" x="404.0" y="340" text-anchor="middle">4 at once</text>
-<path d="M497.6,320.0 V196.8 Q497.6,192.8 501.6,192.8 H565.6 Q569.6,192.8 569.6,196.8 V320.0 Z" fill="var(--s1)"><title>8 large invoices at once: 142 MB</title></path>
-<text class="val" x="533.6" y="184.8" text-anchor="middle">142 MB</text>
+<path d="M497.6,320.0 V212.9 Q497.6,208.9 501.6,208.9 H565.6 Q569.6,208.9 569.6,212.9 V320.0 Z" fill="var(--s1)"><title>8 large invoices at once: 124 MB</title></path>
+<text class="val" x="533.6" y="200.9" text-anchor="middle">124 MB</text>
 <text class="lab" x="533.6" y="340" text-anchor="middle">8 at once</text>
-<path d="M627.2,320.0 V105.4 Q627.2,101.4 631.2,101.4 H695.2 Q699.2,101.4 699.2,105.4 V320.0 Z" fill="var(--s1)"><title>16 large invoices at once: 244 MB</title></path>
-<text class="val" x="663.2" y="93.4" text-anchor="middle">244 MB</text>
+<path d="M627.2,320.0 V108.1 Q627.2,104.1 631.2,104.1 H695.2 Q699.2,104.1 699.2,108.1 V320.0 Z" fill="var(--s1)"><title>16 large invoices at once: 241 MB</title></path>
+<text class="val" x="663.2" y="96.1" text-anchor="middle">241 MB</text>
 <text class="lab" x="663.2" y="340" text-anchor="middle">16 at once</text>
 <line class="base" x1="80" x2="728" y1="320" y2="320"/>
 <text class="axlab" x="404.0" y="364" text-anchor="middle">Large (15 MB) invoices sent at the same time — 4 workers</text>
