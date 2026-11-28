@@ -307,7 +307,7 @@ def g_mixed(out):
     scpu, lcpu = split_cpus(4)
     small, large = fixture(out, "ubl", SMALL), fixture(out, "ubl", LARGE)
     res = {}
-    for mode, env in [("free", {}), ("off", {"KRAB_SMALL_BYTES": 1 << 40})]:
+    for mode, env in [("free", {"KRAB_SMALL_BYTES": 256 * 1024}), ("off", {"KRAB_SMALL_BYTES": 1 << 40})]:
         with Server(4, scpu, **env) as srv:
             url = srv.url("xrechnung")
             res[f"alone_{mode}"] = load(srv, url, small, 8, lcpu, 6)
