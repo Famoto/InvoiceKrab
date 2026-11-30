@@ -43,33 +43,33 @@
 <line class="base" x1="80" x2="560" y1="360" y2="360"/>
 <text class="axlab" x="320.0" y="400" text-anchor="middle">Invoice file size (log scale)</text>
 <text class="axlab" transform="translate(18 228.0) rotate(-90)" text-anchor="middle">Time (log scale)</text>
-<polyline points="133.5,349.7 238.5,329.7 339.3,280.9 443.3,218.7 547.6,154.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="349.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 1.43 ms</title></circle>
-<circle cx="238.5" cy="329.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 2.88 ms</title></circle>
-<circle cx="339.3" cy="280.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 16 ms</title></circle>
-<circle cx="443.3" cy="218.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 138 ms</title></circle>
-<circle cx="547.6" cy="154.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 1.3 s</title></circle>
-<polyline points="133.5,351.2 238.5,329.7 339.3,282.0 443.3,218.6 547.6,155.7" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="351.2" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 1.36 ms</title></circle>
-<circle cx="238.5" cy="329.7" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 2.88 ms</title></circle>
-<circle cx="339.3" cy="282.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 15 ms</title></circle>
-<circle cx="443.3" cy="218.6" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 139 ms</title></circle>
-<circle cx="547.6" cy="155.7" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 1.2 s</title></circle>
-<polyline points="133.5,352.0 238.5,331.1 339.3,283.7 443.3,221.4 547.6,158.1" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="133.5" cy="352.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 1.32 ms</title></circle>
-<circle cx="238.5" cy="331.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 2.74 ms</title></circle>
-<circle cx="339.3" cy="283.7" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 14 ms</title></circle>
-<circle cx="443.3" cy="221.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 126 ms</title></circle>
-<circle cx="547.6" cy="158.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 1.1 s</title></circle>
-<rect x="572" y="142.9" width="10" height="10" rx="2" fill="var(--s1)"/>
-<text class="lab" x="588" y="151.9">To UBL</text>
-<text class="val" x="588" y="165.9">1.3 s</text>
-<rect x="572" y="172.9" width="10" height="10" rx="2" fill="var(--s2)"/>
-<text class="lab" x="588" y="181.9">To Factur-X</text>
-<text class="val" x="588" y="195.9">1.2 s</text>
-<rect x="572" y="202.9" width="10" height="10" rx="2" fill="var(--s3)"/>
-<text class="lab" x="588" y="211.9">To FatturaPA</text>
-<text class="val" x="588" y="225.9">1.1 s</text>
+<polyline points="133.5,352.0 238.5,330.4 339.3,281.7 443.3,218.5 547.6,155.2" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="352.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 1.32 ms</title></circle>
+<circle cx="238.5" cy="330.4" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 2.81 ms</title></circle>
+<circle cx="339.3" cy="281.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 15 ms</title></circle>
+<circle cx="443.3" cy="218.5" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 139 ms</title></circle>
+<circle cx="547.6" cy="155.2" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>To UBL, : 1.3 s</title></circle>
+<polyline points="133.5,352.3 238.5,330.2 339.3,282.4 443.3,219.0 547.6,155.4" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="352.3" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 1.31 ms</title></circle>
+<circle cx="238.5" cy="330.2" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 2.83 ms</title></circle>
+<circle cx="339.3" cy="282.4" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 15 ms</title></circle>
+<circle cx="443.3" cy="219.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 137 ms</title></circle>
+<circle cx="547.6" cy="155.4" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>To Factur-X, : 1.3 s</title></circle>
+<polyline points="133.5,352.9 238.5,332.2 339.3,284.2 443.3,221.1 547.6,158.0" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="133.5" cy="352.9" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 1.28 ms</title></circle>
+<circle cx="238.5" cy="332.2" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 2.64 ms</title></circle>
+<circle cx="339.3" cy="284.2" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 14 ms</title></circle>
+<circle cx="443.3" cy="221.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 127 ms</title></circle>
+<circle cx="547.6" cy="158.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>To FatturaPA, : 1.1 s</title></circle>
+<rect x="572" y="143.2" width="10" height="10" rx="2" fill="var(--s1)"/>
+<text class="lab" x="588" y="152.2">To UBL</text>
+<text class="val" x="588" y="166.2">1.3 s</text>
+<rect x="572" y="173.2" width="10" height="10" rx="2" fill="var(--s2)"/>
+<text class="lab" x="588" y="182.2">To Factur-X</text>
+<text class="val" x="588" y="196.2">1.3 s</text>
+<rect x="572" y="203.2" width="10" height="10" rx="2" fill="var(--s3)"/>
+<text class="lab" x="588" y="212.2">To FatturaPA</text>
+<text class="val" x="588" y="226.2">1.1 s</text>
 <rect x="24" y="69" width="10" height="10" rx="2" fill="var(--s1)"/>
 <text class="lab" x="40" y="78">To UBL</text>
 <rect x="107.2" y="69" width="10" height="10" rx="2" fill="var(--s2)"/>

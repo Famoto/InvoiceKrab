@@ -300,18 +300,25 @@ def g_overload(out):
 
 
 def g_mixed(out):
-    """Typical invoices alone, then while eight large ones keep 4 workers busy."""
+    """4 workers: typical invoices alone; large invoices alone; typical ones
+    beside eight large ones. With a worker kept free for small bodies
+    (`free`, the default) and without (`off`: KRAB_SMALL_BYTES above every
+    body)."""
     scpu, lcpu = split_cpus(4)
     small, large = fixture(out, "ubl", SMALL), fixture(out, "ubl", LARGE)
-    with Server(4, scpu) as srv:
-        url = srv.url("xrechnung")
-        alone = load(srv, url, small, 8, lcpu, 6)
-        with ThreadPoolExecutor(1) as ex:
-            bg = ex.submit(oha, url, large, 8, lcpu, 16)
-            time.sleep(3)
-            busy = oha(url, small, 8, lcpu, seconds=8)
-            bg.result()
-    return {"alone": alone, "busy": busy}
+    res = {}
+    for mode, env in [("free", {"KRAB_SMALL_BYTES": 256 * 1024}), ("off", {"KRAB_SMALL_BYTES": 1 << 40})]:
+        with Server(4, scpu, **env) as srv:
+            url = srv.url("xrechnung")
+            res[f"alone_{mode}"] = load(srv, url, small, 8, lcpu, 6)
+            res[f"large_{mode}"] = load(srv, url, large, 8, lcpu, 10)
+            with ThreadPoolExecutor(1) as ex:
+                bg = ex.submit(oha, url, large, 8, lcpu, 16)
+                time.sleep(3)
+                res[f"busy_{mode}"] = oha(url, small, 8, lcpu, seconds=8)
+                bg.result()
+        print(mode, {k: round(v["rps"], 1) for k, v in res.items() if k.endswith(mode)}, flush=True)
+    return res
 
 
 GROUPS = {name[2:]: f for name, f in globals().items() if name.startswith("g_")}
