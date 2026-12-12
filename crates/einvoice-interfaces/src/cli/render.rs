@@ -4,7 +4,7 @@
 //! These build the strings [`run`](super::run) prints; keeping them pure makes
 //! the wording testable without capturing process streams.
 
-use crate::Spoke;
+use crate::{Route, Spoke};
 use einvoice_transformator::result::{MappingDiagnostic, Severity};
 
 /// One-line usage summary, with the formats this build knows about.
@@ -47,11 +47,17 @@ pub fn usage() -> String {
     )
 }
 
-/// A newline-separated, indented list of available format names.
+/// A newline-separated, indented list of available format names: the
+/// spokes, then the routes with their members.
 pub fn format_list() -> String {
+    let routes = Route::ALL.iter().map(|r| {
+        let members: Vec<&str> = r.members().iter().map(|s| s.name()).collect();
+        format!("    {} (route: {})", r.name(), members.join(", "))
+    });
     Spoke::ALL
         .iter()
         .map(|s| format!("    {}", s.name()))
+        .chain(routes)
         .collect::<Vec<_>>()
         .join("\n")
 }

@@ -108,6 +108,8 @@ occurrence.
 
 Query values are `application/x-www-form-urlencoded`-decoded, so clients may
 percent-encode the `:` of versioned format names (`to=xrechnung-invoice%3A3.0.2`).
+`to` may also name a route (`to=ubl`), which writes the member spoke the
+document's values pick ([Routes](../../../../config/mappings/README.md#routes-one-target-several-roots)).
 
 `krab-server --healthcheck` probes the bound address from `KRAB_ADDR`, or its
 loopback (`127.0.0.1` / `[::1]`) when bound to all interfaces.

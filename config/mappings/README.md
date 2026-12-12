@@ -37,6 +37,7 @@ pointing at the offending node.
 - [`required` and the transformation contract](#required-and-the-transformation-contract)
 - [Inheritance](#inheritance)
 - [Document identity & auto-detection](#document-identity--auto-detection)
+- [Routes: one target, several roots](#routes-one-target-several-roots)
 - [Schema conformance](#schema-conformance)
 - [A complete example](#a-complete-example)
 - [Checking your mapping](#checking-your-mapping)
@@ -229,6 +230,9 @@ xsd = "testfiles/xsd/ubl-2.1/maindoc/UBL-Invoice-2.1.xsd"
 
 [[meta.samples]]                            # optional, repeatable — a document proving the mapping
 file = "testfiles/xrechnung-3.0.2-beispiel.xml"
+
+[meta.route]                                # optional — a target name several spokes share
+name = "ubl"
 ```
 
 | Field | Required | Purpose |
@@ -249,6 +253,7 @@ file = "testfiles/xrechnung-3.0.2-beispiel.xml"
 | `[meta.defaults]` | — | `rounding`, `max_length`: [codec settings](#codec-settings-rounding-and-length) for every node whose codec states none; `no_target = "warn"`: drop a value no [alternative](#alternatives-one-value-several-possible-elements) takes, with a warning; inherited key by key |
 | `[meta.schema]` | — | `xsd`, `catalog`, `known_gaps`: the schema the spoke's documents must satisfy; inherited — see [Schema conformance](#schema-conformance) |
 | `[[meta.samples]]` | — | `file`, `source`: sample documents every spoke with a schema must write validly and round-trip; not inherited |
+| `[meta.route]` | — | `name`, `when`: the spoke answers to a target name it shares with other spokes, written when its `when` holds; not inherited — see [Routes](#routes-one-target-several-roots) |
 
 `source_model` is the id other mappings name in `inherits`. (The synthesized
 model takes its id from it, so the E020 consistency check cannot fire from a
@@ -1259,6 +1264,83 @@ is no XML name, a padded value — is E120.
 
 ---
 
+## Routes: one target, several roots
+
+Some syntaxes write one kind of document under different roots, chosen by a
+value: UBL has an `Invoice` and a `CreditNote` root, told apart by the
+document type code (BT-3: 380 vs 381, 396, …). Each root is a spoke of its
+own, and both read fine: auto-detection knows them by their roots. To write,
+though, a caller would have to know beforehand which one the document
+needs. A **route** is a target name several spokes share; writing to it
+writes the member whose `when` holds for the document's hub values.
+
+[ubl.toml](ubl.toml) is the default of route `ubl`:
+
+```toml
+[meta]
+doc_format = "ubl-invoice"
+# …
+
+[meta.route]
+name = "ubl"
+```
+
+A credit-note spoke of your own joins it with a `when`:
+
+```toml
+# ubl-creditnote.toml
+[meta]
+doc_format = "ubl-creditnote"
+format_version = "2.1"
+mapping_version = "1.0"
+canonical_model = "canonical-invoice:1.0"
+root = "CreditNote"
+
+[meta.namespaces]
+"" = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
+cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+
+[meta.route]
+name = "ubl"
+when = { InvoiceTypeCode = ["381", "396", "532"] }
+
+[CreditNote.CreditNoteTypeCode]
+type = "string"
+canonical_key = "InvoiceTypeCode"
+required = true
+
+[CreditNoteLine]
+type = "collection"
+canonical_key = "InvoiceLines"
+required = true
+
+[CreditNoteLine.CreditedQuantity]
+type = "decimal"
+canonical_key = "Quantity"
+required = true
+# … the rest of the CreditNote tree, onto the same canonical keys
+```
+
+Now `krab-cli credit-note.xml ubl` and `POST /transform?to=ubl` write a
+`CreditNote` for a document of type 381, whichever format it came from, and
+an `Invoice` for anything else. `krab-cli --list` and `GET /formats` list the
+route; `ubl-invoice` and `ubl-creditnote` can still be named directly.
+
+| Field | Purpose |
+|-------|---------|
+| `name` | The target name. It may not be a format's name or bare prefix (`ubl-invoice`). |
+| `when` | Root hub keys and the [condition forms](#structural-matching-one-element-several-nodes) their values must meet (`"381"`, a list, `{ present = … }`), as in an [alternative](#alternatives-one-value-several-possible-elements)'s `when`. Absent on the route's default. |
+
+Every route has exactly one member without `when`, its default. The members'
+`when`s must exclude each other — they test one key with values no document
+can meet twice — so the order of the files never matters; misuse is E122.
+`[meta.route]` is not inherited: XRechnung and Peppol inherit `ubl.toml`
+without joining route `ubl`. `--analyze` and `--from` take a spoke, not a
+route.
+
+---
+
 ## Schema conformance
 
 A mapping can declare the schema its format is defined by and the documents
@@ -1495,6 +1577,7 @@ Validation reports **every** problem in one run, never just the first error.
 | `E101` | A sample has no reader: its `source` names no emitted spoke, or it is declared on an inherit-only base without a `source` |
 | `E120` | A malformed `[meta.identity]`: `profile` without `profiles` (or the reverse), `version` without `versions` (or the reverse), an attribute with no accepted value, a path segment or attribute that is no XML name, or an empty or whitespace-padded value |
 | `E121` | Two emitted spokes share a root (namespace URI and local name) without the same `profile` element and disjoint `profiles`: a document could be read as either |
+| `E122` | A route without exactly one member without `when`; an empty route `when`, or an entry that names no root scalar hub key, tests a decimal or boolean key for a value, or is a reference; two members whose `when`s can both hold; a route name that is no identifier or is a format's name or bare prefix |
 | `E110` | A derivation target is no fitting canonical key (a computed total: a root `decimal`; a `value`: a scalar key), or a total is computed by more than one rule |
 | `E111` | A `sum` names no `decimal` key of a root collection |
 | `E112` | A `where` key is unknown, or its literal does not fit the key's type |

@@ -10,6 +10,16 @@ Changes to the mapping DSL are listed under **DSL** in each release.
 
 ### DSL
 
+- **Added** routes (#48): `[meta.route]` with a `name` makes a spoke a
+  member of a target name several spokes share, and its `when` (root hub
+  keys, in the condition forms of `match`) says which documents it writes.
+  `to=ubl` then writes a UBL `CreditNote` for a credit note and an `Invoice`
+  for anything else, once a CreditNote spoke joins the route. `ubl.toml` is
+  the default of route `ubl`. Exactly one member has no `when`, and the
+  members' `when`s must exclude each other; misuse is E122. The engine takes
+  a `Target` (a `Spoke` or a `Route`) where it wrote to a `Spoke`; a `Spoke`
+  still converts into one.
+
 - **Added** codec settings `rounding` (`half_up`, `half_even`, `down`, `up`)
   on a `fraction_digits` codec, which rounds a value with too many digits
   instead of refusing it, and `max_length` on a text codec, which refuses a

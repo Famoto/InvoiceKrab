@@ -650,8 +650,8 @@ fn valued_element_guard(
 }
 
 /// The `bool` expression testing a `when` against the hub variable `hub`
-/// (E130 has checked that value tests name text keys).
-fn when_expr(hub: &str, when: &std::collections::BTreeMap<String, Condition>) -> String {
+/// (E130 and E122 have checked that value tests name text keys).
+pub fn when_expr(hub: &str, when: &std::collections::BTreeMap<String, Condition>) -> String {
     let tests: Vec<String> = when
         .iter()
         .map(|(key, cond)| {

@@ -38,12 +38,15 @@ pub mod normalize;
 pub mod parse;
 pub mod report;
 pub mod resolve;
+pub mod route;
 pub mod source_model;
 pub mod types;
 pub mod validate;
 
 pub use codec::{Codec, CodecTable, Pattern, Token, compile_pattern, parse_codecs};
-pub use codegen::{SpokeDedupPlan, SpokeModule, generate_hub, generate_hub_with, plan_spoke_dedup};
+pub use codegen::{
+    SpokeDedupPlan, SpokeModule, generate_hub, generate_hub_with, plan_spoke_dedup, when_expr,
+};
 pub use compile::{CompileOutput, SpokeInput, compile};
 pub use contract::{
     Collapse, KeyContract, RequiredRoute, Route, Selector, SpokeContract, check_required_routes,
@@ -54,7 +57,7 @@ pub use error::{ConfigError, Diagnostic, Severity};
 pub use hub::{CanonicalField, CanonicalModel, CanonicalScope, canonical_scope_of, derive_hub};
 pub use ir::{MappingIr, build_ir, build_ir_with};
 pub use loader::{LoadOutput, LoadedSpoke, load_config, load_dir, slug_of, spoke_slug};
-pub use meta::{IdentityMeta, MappingMeta, SampleMeta, SchemaMeta};
+pub use meta::{IdentityMeta, MappingMeta, RouteMeta, SampleMeta, SchemaMeta};
 pub use multiple::MultiplePolicy;
 pub use node::{NodeId, RawNode, Scope, SourceNode};
 pub use normalize::NormalizeOp;

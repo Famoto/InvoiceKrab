@@ -75,7 +75,7 @@ mod render;
 mod run;
 
 pub use command::{AnalyzeArgs, Args, Command};
-pub use detect::{detect_source, resolve_spoke};
+pub use detect::{detect_source, resolve_spoke, resolve_target};
 pub use error::CliError;
 pub use parse::parse_args;
 pub use render::{format_list, render_diagnostics, usage, version_text};

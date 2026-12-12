@@ -59,6 +59,7 @@ mod source;
 mod write;
 
 pub use hub::{generate_hub, generate_hub_with};
+pub use write::when_expr;
 
 use crate::codec::CodecTable;
 use crate::ir::MappingIr;

@@ -71,9 +71,9 @@ mod generated {
     include!(concat!(env!("OUT_DIR"), "/spokes.rs"));
 }
 
-pub use generated::Spoke;
 use generated::hub::CompactHub;
 pub use generated::hub::MainKey;
+pub use generated::{Route, Spoke};
 
 /// A failure at the crate boundary: the bytes are not a document of the source
 /// format, or could not be parsed or rendered.
@@ -119,6 +119,28 @@ fn deserialize_problem(error: &quick_xml::DeError) -> String {
              does not declare as a collection)"
         ),
         None => error.to_string(),
+    }
+}
+
+/// What to write: one spoke, or a [`Route`] whose member the document picks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// This spoke.
+    Spoke(Spoke),
+    /// The route's member whose `when` holds for the hub being written, else
+    /// its default ([`Route::members`] lists it last).
+    Route(Route),
+}
+
+impl From<Spoke> for Target {
+    fn from(spoke: Spoke) -> Self {
+        Target::Spoke(spoke)
+    }
+}
+
+impl From<Route> for Target {
+    fn from(route: Route) -> Self {
+        Target::Route(route)
     }
 }
 
@@ -196,7 +218,8 @@ impl Engine {
         self.collect(|d| Ok(read_owned(spoke, bytes, d)?.into()))
     }
 
-    /// Runs `spoke`'s generated writer over `hub` and serializes the result to
+    /// Runs the generated writer of `to` (a [`Spoke`], or the member of a
+    /// [`Route`] that `hub` picks) over `hub` and serializes the result to
     /// XML, carrying through the writer's diagnostics. EN 16931 totals the hub
     /// lacks are first derived by their calculation rules
     /// ([`MainKey::derive_missing`]), each reported as a `VALUE_DERIVED` info
@@ -214,10 +237,10 @@ impl Engine {
     /// serialized.
     pub fn from_hub(
         &self,
-        spoke: Spoke,
+        to: impl Into<Target>,
         hub: MainKey,
     ) -> Result<MappingResult<String>, EngineError> {
-        self.from_hub_with_capacity(spoke, hub, 0)
+        self.from_hub_with_capacity(to, hub, 0)
     }
 
     /// [`Engine::from_hub`] writing into a buffer reserved for `capacity`
@@ -229,15 +252,15 @@ impl Engine {
     /// As [`Engine::from_hub`].
     pub fn from_hub_with_capacity(
         &self,
-        spoke: Spoke,
+        to: impl Into<Target>,
         hub: MainKey,
         capacity: usize,
     ) -> Result<MappingResult<String>, EngineError> {
-        self.collect(|d| write(spoke, hub.into(), capacity, d))
+        self.collect(|d| write(to.into(), hub.into(), capacity, d))
     }
 
-    /// Transforms `bytes` from the `from` spoke to the `to` spoke through the
-    /// canonical hub (the N–1–N path). Diagnostics from the read half and the
+    /// Transforms `bytes` from the `from` spoke to the `to` spoke (or route)
+    /// through the canonical hub (the N–1–N path). Diagnostics from the read half and the
     /// write half are collected in order.
     ///
     /// # Errors
@@ -247,13 +270,13 @@ impl Engine {
     pub fn transform(
         &self,
         from: Spoke,
-        to: Spoke,
+        to: impl Into<Target>,
         bytes: &[u8],
     ) -> Result<MappingResult<String>, EngineError> {
         let hint = output_hint(bytes.len());
         self.collect(|d| {
             let hub = read(from, encoding::to_utf8(bytes)?, d)?;
-            write(to, hub, hint, d)
+            write(to.into(), hub, hint, d)
         })
     }
 
@@ -266,13 +289,13 @@ impl Engine {
     pub fn transform_owned(
         &self,
         from: Spoke,
-        to: Spoke,
+        to: impl Into<Target>,
         bytes: Vec<u8>,
     ) -> Result<MappingResult<String>, EngineError> {
         let hint = output_hint(bytes.len());
         self.collect(|d| {
             let hub = read_owned(from, bytes, d)?;
-            write(to, hub, hint, d)
+            write(to.into(), hub, hint, d)
         })
     }
 }
@@ -311,7 +334,7 @@ fn read(
 
 /// [`Engine::from_hub_with_capacity`] from the packed hub.
 fn write(
-    spoke: Spoke,
+    to: Target,
     mut hub: CompactHub,
     capacity: usize,
     diagnostics: &mut Diagnostics,
@@ -356,6 +379,12 @@ fn write(
         };
         diagnostics.push(site, None, Some(message));
     }
+    // A route's member is picked from the hub as it is written, derived
+    // values included.
+    let spoke = match to {
+        Target::Spoke(spoke) => spoke,
+        Target::Route(route) => route.pick(&hub),
+    };
     Ok(generated::write(spoke, hub, capacity, diagnostics)?)
 }
 
@@ -896,6 +925,30 @@ mod tests {
     /// Markup characters in free-text values survive the generated writers
     /// and readers: every sample read, its free-text fields spiced, written
     /// as every target and read back as that target.
+    /// A route writes what one of its members writes, for every sample.
+    #[test]
+    fn test_a_route_writes_as_one_of_its_members() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let engine = Engine::new();
+        let mut checked = 0;
+        for &route in Route::ALL {
+            let members = route.members();
+            for &reader in Spoke::ALL {
+                for &file in reader.samples() {
+                    let bytes = std::fs::read(root.join(file)).expect(file);
+                    let routed = engine.transform(reader, route, &bytes).expect(file).value;
+                    let as_member = |&member: &Spoke| {
+                        engine.transform(reader, member, &bytes).expect(file).value
+                    };
+                    let matches = members.iter().filter(|m| as_member(m) == routed).count();
+                    assert!(matches >= 1, "{file} to {}", route.name());
+                    checked += 1;
+                }
+            }
+        }
+        assert!(Route::ALL.is_empty() || checked > 0);
+    }
+
     #[test]
     fn test_markup_round_trips_through_every_writer_and_reader() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
