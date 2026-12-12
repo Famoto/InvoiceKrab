@@ -10,22 +10,31 @@
 //! - [`MappingDiagnostic`] — a single runtime diagnostic with provenance
 //!   (source node, canonical key, source path, fallback chain, ...).
 //! - [`MappingResult`] — the value produced by a mapper plus its diagnostics.
+//! - [`DiagSite`] — the place that reports a diagnostic: everything but the
+//!   occurrence's item and value, written as literals in generated code.
+//! - [`Diagnostics`] — the collector a mapper run pushes into, in a
+//!   [`Detail`] mode.
 //!
 //! # Behavior
 //!
-//! Diagnostics are data only; generated code constructs them with
-//! [`MappingDiagnostic::new`] and fills optional provenance fields directly.
+//! Generated code pushes a [`DiagSite`] per occurrence, with the collection
+//! item and, for a message that quotes a document value, the message. In
+//! [`Detail::Summary`] the collector keeps one entry per site with a count and
+//! the first [`SAMPLES`] items, so its memory is bounded by the mapping, not by
+//! the document (#89). [`Detail::Full`] keeps every occurrence.
 //! [`MappingResult::has_errors`] reports whether any diagnostic is an error.
 //!
 //! # Testing
 //!
-//! Unit tests cover construction defaults and the `has_errors` predicate across
-//! severities.
+//! Unit tests cover construction defaults, the `has_errors` predicate across
+//! severities, and both collector modes.
+
+use std::collections::HashMap;
 
 use serde::Serialize;
 
 /// The level of a [`MappingDiagnostic`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     /// A hard failure: the mapping could not satisfy a requirement.
@@ -56,8 +65,14 @@ pub struct MappingDiagnostic {
     pub collection_index: Option<usize>,
     /// Node ids tried, in order, when resolving a fallback chain.
     pub fallback_chain: Vec<String>,
-    /// Human-readable message.
+    /// Human-readable message (of the first occurrence, in a summary).
     pub message: String,
+    /// How many occurrences this entry stands for: always 1 in
+    /// [`Detail::Full`].
+    pub count: usize,
+    /// The collection indices of the first [`SAMPLES`] occurrences that have
+    /// one.
+    pub items: Vec<usize>,
 }
 
 impl MappingDiagnostic {
@@ -89,7 +104,98 @@ impl MappingDiagnostic {
             collection_index: None,
             fallback_chain: Vec::new(),
             message: message.into(),
+            count: 1,
+            items: Vec::new(),
         }
+    }
+}
+
+/// How many collection indices a summary entry keeps.
+pub const SAMPLES: usize = 3;
+
+/// The place that reports a diagnostic: all of it but the occurrence's
+/// collection index and quoted value is fixed when the mapping is compiled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DiagSite {
+    /// Diagnostic severity.
+    pub severity: Severity,
+    /// Stable machine code.
+    pub code: &'static str,
+    /// The node id that reports.
+    pub node: &'static str,
+    /// The canonical hub key involved, if any.
+    pub key: Option<&'static str>,
+    /// The source document path involved, if any.
+    pub path: Option<&'static str>,
+    /// Node ids tried, in order, when resolving a fallback chain.
+    pub chain: &'static [&'static str],
+    /// The message, unless the occurrence brings its own.
+    pub message: &'static str,
+}
+
+/// How much a [`Diagnostics`] collector keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Detail {
+    /// One entry per [`DiagSite`], with a count and the first [`SAMPLES`]
+    /// collection indices: memory bounded by the mapping, whatever the
+    /// document holds.
+    #[default]
+    Summary,
+    /// Every occurrence, in emission order.
+    Full,
+}
+
+/// The diagnostics of one mapper run, collapsed per site on insert in
+/// [`Detail::Summary`].
+#[derive(Debug, Default)]
+pub struct Diagnostics {
+    detail: Detail,
+    entries: Vec<MappingDiagnostic>,
+    seen: HashMap<DiagSite, usize>,
+}
+
+impl Diagnostics {
+    /// An empty collector in `detail` mode.
+    pub fn new(detail: Detail) -> Self {
+        Diagnostics {
+            detail,
+            ..Diagnostics::default()
+        }
+    }
+
+    /// Records one occurrence of `site`, at collection `index` if any, with
+    /// `message` in place of the site's own when the occurrence quotes a value.
+    pub fn push(&mut self, site: DiagSite, index: Option<usize>, message: Option<String>) {
+        if self.detail == Detail::Summary {
+            if let Some(&at) = self.seen.get(&site) {
+                let entry = &mut self.entries[at];
+                entry.count += 1;
+                if let Some(index) = index
+                    && entry.items.len() < SAMPLES
+                {
+                    entry.items.push(index);
+                }
+                return;
+            }
+            self.seen.insert(site, self.entries.len());
+        }
+        let mut d = MappingDiagnostic::new(
+            site.severity,
+            site.code,
+            site.node,
+            message.unwrap_or_else(|| site.message.to_string()),
+        );
+        d.canonical_key = site.key.map(str::to_string);
+        d.source_path = site.path.map(str::to_string);
+        d.collection_index = index;
+        d.fallback_chain = site.chain.iter().map(|n| n.to_string()).collect();
+        d.items.extend(index);
+        self.entries.push(d);
+    }
+
+    /// The collected diagnostics, in first-occurrence order.
+    pub fn finish(self) -> Vec<MappingDiagnostic> {
+        self.entries
     }
 }
 
@@ -181,6 +287,51 @@ mod tests {
             ],
         );
         assert!(r.has_errors());
+    }
+
+    const SITE: DiagSite = DiagSite {
+        severity: Severity::Error,
+        code: "REQUIRED_MISSING",
+        node: "Line.ID",
+        key: Some("LineId"),
+        path: Some("id"),
+        chain: &[],
+        message: "required value is missing",
+    };
+
+    fn push_lines(detail: Detail, lines: usize) -> Vec<MappingDiagnostic> {
+        let mut diagnostics = Diagnostics::new(detail);
+        for i in 0..lines {
+            diagnostics.push(SITE, Some(i), None);
+            diagnostics.push(
+                DiagSite {
+                    code: "TYPE_INVALID",
+                    ..SITE
+                },
+                Some(i),
+                Some(format!("`{i}` is not valid")),
+            );
+        }
+        diagnostics.finish()
+    }
+
+    #[test]
+    fn test_summary_keeps_one_entry_per_site_with_count_and_samples() {
+        let d = push_lines(Detail::Summary, 1000);
+        assert_eq!(d.len(), 2);
+        assert_eq!((d[0].code.as_str(), d[0].count), ("REQUIRED_MISSING", 1000));
+        assert_eq!(d[0].items, [0, 1, 2]);
+        assert_eq!(d[0].canonical_key.as_deref(), Some("LineId"));
+        assert_eq!(d[1].message, "`0` is not valid");
+    }
+
+    #[test]
+    fn test_full_keeps_every_occurrence() {
+        let d = push_lines(Detail::Full, 1000);
+        assert_eq!(d.len(), 2000);
+        assert!(d.iter().all(|d| d.count == 1));
+        assert_eq!(d[1999].message, "`999` is not valid");
+        assert_eq!(d[1999].collection_index, Some(999));
     }
 
     #[test]

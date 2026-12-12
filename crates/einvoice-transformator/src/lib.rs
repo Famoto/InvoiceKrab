@@ -47,5 +47,5 @@ pub use codec::{
     decode_bool, decode_date, decode_datetime, encode_bool, encode_date, encode_datetime,
 };
 pub use normalize::{empty_as_missing, lowercase, trim, uppercase};
-pub use result::{MappingDiagnostic, MappingResult, Severity};
+pub use result::{Detail, DiagSite, Diagnostics, MappingDiagnostic, MappingResult, Severity};
 pub use validate::{is_currency, is_date, is_datetime, is_unit_code};

@@ -18,7 +18,7 @@
 //!
 //! The runtime never interprets the TOML; it links against the generated Rust,
 //! which targets the small `einvoice-transformator` helper API (`normalize`,
-//! `validate`, `codec`, `MappingResult`) and uses native Rust types
+//! `validate`, `codec`, `Diagnostics`) and uses native Rust types
 //! (`compact_str::CompactString`, `rust_decimal::Decimal`, `bool`, `Vec<…>`)
 //! directly.
 //!
@@ -257,9 +257,7 @@ fn mapper_imports(out: &mut String, hub_module: &str) {
     out.push_str("use std::str::FromStr as _;\n");
     out.push_str("use compact_str::{CompactString, ToCompactString as _};\n");
     out.push_str("use rust_decimal::Decimal;\n");
-    out.push_str(
-        "use einvoice_transformator::result::{MappingDiagnostic, MappingResult, Severity};\n",
-    );
+    out.push_str("use einvoice_transformator::result::{DiagSite, Diagnostics, Severity};\n");
     out.push_str("use einvoice_transformator::{codec, normalize, validate};\n");
     out.push_str("use einvoice_transformator::record::{Draft, Index};\n");
     let _ = writeln!(out, "use {hub_module}::*;");
@@ -453,11 +451,15 @@ mod tests {
         assert!(out.contains("pub fn from_xml"), "{out}");
         assert!(out.contains("pub fn to_xml"), "{out}");
         assert!(
-            out.contains("pub fn read(source: Invoice) -> MappingResult<CompactHub>"),
+            out.contains(
+                "pub fn read(source: Invoice, diagnostics: &mut Diagnostics) -> CompactHub"
+            ),
             "{out}"
         );
         assert!(
-            out.contains("pub fn write(mut main: CompactHub) -> MappingResult<Invoice>"),
+            out.contains(
+                "pub fn write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> Invoice"
+            ),
             "{out}"
         );
     }
@@ -542,11 +544,15 @@ mod tests {
         assert!(!out.contains("pub fn from_xml"), "{out}");
         // Mappers are present.
         assert!(
-            out.contains("pub fn read(source: Invoice) -> MappingResult<CompactHub>"),
+            out.contains(
+                "pub fn read(source: Invoice, diagnostics: &mut Diagnostics) -> CompactHub"
+            ),
             "{out}"
         );
         assert!(
-            out.contains("pub fn write(mut main: CompactHub) -> MappingResult<Invoice>"),
+            out.contains(
+                "pub fn write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> Invoice"
+            ),
             "{out}"
         );
     }
@@ -572,8 +578,8 @@ mod tests {
             );
         }
         for needle in [
-            "pub fn read(source: Invoice)",
-            "pub fn write(mut main: CompactHub)",
+            "pub fn read(source: Invoice,",
+            "pub fn write(mut main: CompactHub,",
         ] {
             assert!(
                 monolith.contains(needle) && map.contains(needle),
@@ -1028,7 +1034,9 @@ mod tests {
         let out = generate_spoke(&ir, &source, &no_codecs(), "super::hub");
         // The reader views the record and copies each value it reads.
         assert!(
-            out.contains("pub fn read(source: Invoice) -> MappingResult<CompactHub>"),
+            out.contains(
+                "pub fn read(source: Invoice, diagnostics: &mut Diagnostics) -> CompactHub"
+            ),
             "{out}"
         );
         assert!(
@@ -1086,7 +1094,9 @@ mod tests {
         let out = generate_spoke(&ir, &source, &no_codecs(), "super::hub");
         // The writer consumes the hub so values move into the target struct.
         assert!(
-            out.contains("pub fn write(mut main: CompactHub) -> MappingResult<Invoice>"),
+            out.contains(
+                "pub fn write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> Invoice"
+            ),
             "{out}"
         );
         assert!(out.contains("main.invoice_number.take()"), "{out}");

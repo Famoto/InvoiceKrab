@@ -196,7 +196,8 @@ fn transform(
     stdout: &mut dyn std::io::Write,
 ) -> Result<Vec<MappingDiagnostic>, CliError> {
     let bytes = read_input(&args.input, stdin)?;
-    let engine = Engine::new();
+    // The testing and dev tool: every occurrence, with its item (#89).
+    let engine = Engine::with_full_diagnostics();
 
     let to = resolve_spoke(&args.target_format)?;
     let from = match &args.source_format {

@@ -1,4 +1,4 @@
-//! Emission of `MappingDiagnostic` construction snippets into generated code.
+//! Emission of diagnostic pushes into generated code.
 
 use std::fmt::Write as _;
 
@@ -6,9 +6,9 @@ use std::fmt::Write as _;
 ///
 /// Build with [`DiagSpec::new`] (the four always-present fields), chain the
 /// optional provenance setters, then call [`DiagSpec::emit`] to render the
-/// `MappingDiagnostic::new(...)` construction, its field assignments, and the
-/// `diagnostics.push(diag)`. `msg` is a Rust expression — a string literal or a
-/// `format!` call.
+/// `diagnostics.push(DiagSite { .. }, index, message)`. `msg` is a Rust
+/// expression — a string literal, which goes into the site, or a `format!`
+/// call quoting a document value, which is passed per occurrence.
 pub(super) struct DiagSpec<'a> {
     severity: &'a str,
     code: &'a str,
@@ -53,13 +53,13 @@ impl<'a> DiagSpec<'a> {
         self
     }
 
-    /// Sets the fallback-chain `vec![...]` expression.
+    /// Sets the fallback-chain `&[...]` expression.
     pub(super) fn chain(mut self, chain: &'a str) -> Self {
         self.fallback_chain = Some(chain);
         self
     }
 
-    /// Renders the diagnostic construction + push, indented by `pad`.
+    /// Renders the push of the diagnostic's site, indented by `pad`.
     pub(super) fn emit(&self, out: &mut String, pad: &str) {
         let Self {
             severity,
@@ -68,22 +68,20 @@ impl<'a> DiagSpec<'a> {
             msg,
             ..
         } = self;
+        let quoted = |v: Option<&str>| v.map_or("None".to_string(), |v| format!("Some({v:?})"));
+        let (message, dynamic) = if msg.starts_with('"') {
+            (*msg, "None".to_string())
+        } else {
+            ("\"\"", format!("Some({msg})"))
+        };
         let _ = writeln!(
             out,
-            "{pad}let mut diag = MappingDiagnostic::new({severity}, {code:?}, {node_id:?}, {msg});"
+            "{pad}diagnostics.push(DiagSite {{ severity: {severity}, code: {code:?}, node: {node_id:?}, key: {}, path: {}, chain: {}, message: {message} }}, {}, {dynamic});",
+            quoted(self.canonical_key),
+            quoted(self.source_path),
+            self.fallback_chain.unwrap_or("&[]"),
+            self.index_var
+                .map_or("None".to_string(), |idx| format!("Some({idx})")),
         );
-        if let Some(key) = self.canonical_key {
-            let _ = writeln!(out, "{pad}diag.canonical_key = Some({key:?}.to_string());");
-        }
-        if let Some(path) = self.source_path {
-            let _ = writeln!(out, "{pad}diag.source_path = Some({path:?}.to_string());");
-        }
-        if let Some(idx) = self.index_var {
-            let _ = writeln!(out, "{pad}diag.collection_index = Some({idx});");
-        }
-        if let Some(chain) = self.fallback_chain {
-            let _ = writeln!(out, "{pad}diag.fallback_chain = {chain};");
-        }
-        let _ = writeln!(out, "{pad}diagnostics.push(diag);");
     }
 }

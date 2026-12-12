@@ -258,7 +258,7 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
         "// One entry per `config/mappings/*.toml`; names derive from `[meta].doc_format`.\n\n",
     );
 
-    out.push_str("use einvoice_transformator::result::MappingResult;\n");
+    out.push_str("use einvoice_transformator::result::Diagnostics;\n");
     out.push_str("use hub::CompactHub;\n\n");
 
     // Structs modules shared by spokes with identical synthesized source models.
@@ -457,13 +457,13 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
     out.push_str("/// Deserializes `bytes` for `spoke` and runs its generated reader; owned\n");
     out.push_str("/// bytes are freed as soon as they are parsed.\n");
     out.push_str(
-        "pub fn read(spoke: Spoke, bytes: std::borrow::Cow<'_, [u8]>) -> Result<MappingResult<CompactHub>, quick_xml::DeError> {\n",
+        "pub fn read(spoke: Spoke, bytes: std::borrow::Cow<'_, [u8]>, diagnostics: &mut Diagnostics) -> Result<CompactHub, quick_xml::DeError> {\n",
     );
     out.push_str("    match spoke {\n");
     for spoke in spokes {
         let _ = writeln!(
             out,
-            "        Spoke::{v} => {{\n            let source = {s}::from_xml(&bytes)?;\n            drop(bytes);\n            Ok({s}::read(source))\n        }}",
+            "        Spoke::{v} => {{\n            let source = {s}::from_xml(&bytes)?;\n            drop(bytes);\n            Ok({s}::read(source, diagnostics))\n        }}",
             v = spoke.variant,
             s = spoke.slug
         );
@@ -476,13 +476,13 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
     out.push_str("/// Runs `spoke`'s generated writer over `hub` and serializes to XML, into a\n");
     out.push_str("/// buffer reserved for `capacity` bytes.\n");
     out.push_str(
-        "pub fn write(spoke: Spoke, hub: CompactHub, capacity: usize) -> Result<MappingResult<String>, quick_xml::SeError> {\n",
+        "pub fn write(spoke: Spoke, hub: CompactHub, capacity: usize, diagnostics: &mut Diagnostics) -> Result<String, quick_xml::SeError> {\n",
     );
     out.push_str("    match spoke {\n");
     for spoke in spokes {
         let _ = writeln!(
             out,
-            "        Spoke::{v} => {{\n            let written = {s}::write(hub);\n            let xml = match written.value {{\n                Some(source) => Some({s}::to_xml(&source, capacity)?),\n                None => None,\n            }};\n            Ok(MappingResult::new(xml, written.diagnostics))\n        }}",
+            "        Spoke::{v} => {s}::to_xml(&{s}::write(hub, diagnostics), capacity),",
             v = spoke.variant,
             s = spoke.slug
         );
