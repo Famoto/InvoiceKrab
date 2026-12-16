@@ -10,7 +10,8 @@
 //!   empty, or whose entry is no text test of a root hub key (the checks of
 //!   alternatives, [`crate::alt::when_entry_problem`]); two members whose
 //!   `when`s can hold together (they must test one key with conditions that
-//!   exclude each other); a name that is no identifier or that a format
+//!   exclude each other); a name that is no identifier, is reserved
+//!   (`self`, `all`: the `Route` enum's `Self` and `ALL`) or that a format
 //!   name already answers to; or two names alike but for case and
 //!   punctuation, which `to` and the generated `Route` variants could not
 //!   tell apart.
@@ -75,10 +76,11 @@ pub fn check_routes(irs: &BTreeMap<String, MappingIr>, hub: &CanonicalModel) -> 
             .filter(char::is_ascii_alphanumeric)
             .map(|c| c.to_ascii_lowercase())
             .collect();
-        if key == "self" {
+        // `Self` is no variant name, and a variant `ALL` would hide `Route::ALL`.
+        if key == "self" || key == "all" {
             diags.push(error(
                 first,
-                format!("route name `{name}` is reserved: its variant would be `Self`"),
+                format!("route name `{name}` is reserved: the `Route` enum uses `Self` and `ALL`"),
             ));
         }
         if let Some(other) = keys.insert(key, name) {
@@ -253,8 +255,11 @@ mod tests {
         assert!(out[0].contains("no identifier"), "{out:?}");
         let out = messages(&[("invoice", "[meta.route]\nname = \"doc:2\"")]);
         assert!(out[0].contains("no identifier"), "{out:?}");
-        let out = messages(&[("invoice", "[meta.route]\nname = \"Self\"")]);
-        assert!(out[0].contains("reserved"), "{out:?}");
+        for reserved in ["Self", "ALL", "a-l-l"] {
+            let route = format!("[meta.route]\nname = \"{reserved}\"");
+            let out = messages(&[("invoice", &route)]);
+            assert!(out[0].contains("reserved"), "{out:?}");
+        }
     }
 
     #[test]
