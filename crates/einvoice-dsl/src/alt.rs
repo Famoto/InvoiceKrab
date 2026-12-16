@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 
 use crate::cond::Condition;
 use crate::error::{Diagnostic, Severity};
-use crate::hub::{CanonicalModel, canonical_scope_of};
+use crate::hub::{CanonicalModel, CanonicalScope, canonical_scope_of};
 use crate::ir::MappingIr;
 use crate::node::{Scope, SourceNode};
 use crate::types::MappingType;
@@ -127,20 +127,7 @@ fn check_when(
         return; // E011 is reported by the hub.
     };
     for (key, cond) in when {
-        let problem = match hub.get(&scope, key) {
-            _ if cond.reference().is_some() => Some("a `$` reference is not supported in `when`"),
-            _ if cond.problem().is_some() => cond.problem(),
-            None => Some("no scalar hub key of this scope has that name"),
-            Some(field) if field.is_collection => Some("it names a collection, not a value"),
-            Some(field)
-                if cond.values().is_some()
-                    && matches!(field.ty, MappingType::Decimal | MappingType::Boolean) =>
-            {
-                Some("a value test compares text; a decimal or boolean key takes `{ present = … }`")
-            }
-            Some(_) => None,
-        };
-        if let Some(problem) = problem {
+        if let Some(problem) = when_entry_problem(hub, &scope, key, cond) {
             diags.push(diag(
                 Severity::Error,
                 "E130",
@@ -148,6 +135,30 @@ fn check_when(
                 format!("`when` entry `{key}` on `{}`: {problem}", node.id),
             ));
         }
+    }
+}
+
+/// What is wrong with the `when` entry `key = cond` tested against the hub's
+/// `scope`, if anything: a reference, a malformed condition, a key that is no
+/// scalar of the scope, or a value test on a non-text key.
+pub fn when_entry_problem(
+    hub: &CanonicalModel,
+    scope: &CanonicalScope,
+    key: &str,
+    cond: &Condition,
+) -> Option<&'static str> {
+    match hub.get(scope, key) {
+        _ if cond.reference().is_some() => Some("a `$` reference is not supported in `when`"),
+        _ if cond.problem().is_some() => cond.problem(),
+        None => Some("no scalar hub key of this scope has that name"),
+        Some(field) if field.is_collection => Some("it names a collection, not a value"),
+        Some(field)
+            if cond.values().is_some()
+                && matches!(field.ty, MappingType::Decimal | MappingType::Boolean) =>
+        {
+            Some("a value test compares text; a decimal or boolean key takes `{ present = … }`")
+        }
+        Some(_) => None,
     }
 }
 

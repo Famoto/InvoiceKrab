@@ -10,6 +10,16 @@ Changes to the mapping DSL are listed under **DSL** in each release.
 
 ### DSL
 
+- **Added** routes (#48): `[meta.route]` with a `name` makes a spoke a
+  member of a target name several spokes share, and its `when` (root hub
+  keys, in the condition forms of `match`) says which documents it writes.
+  `to=ubl` then writes a UBL `CreditNote` for a credit note and an `Invoice`
+  for anything else, once a CreditNote spoke joins the route. `ubl.toml` is
+  the default of route `ubl`. Exactly one member has no `when`, and the
+  members' `when`s must exclude each other; misuse is E122. The engine takes
+  a `Target` (a `Spoke` or a `Route`) where it wrote to a `Spoke`; a `Spoke`
+  still converts into one.
+
 - **Added** codec settings `rounding` (`half_up`, `half_even`, `down`, `up`)
   on a `fraction_digits` codec, which rounds a value with too many digits
   instead of refusing it, and `max_length` on a text codec, which refuses a
@@ -225,6 +235,16 @@ Changes to the mapping DSL are listed under **DSL** in each release.
 
 ### Fixed
 
+- Diagnostics no longer outgrow the server's memory reservation (#89). A
+  document of many empty repeated elements (20,000 empty UBL invoice lines:
+  280,000 `REQUIRED_MISSING`) peaked at up to 482 times its size and gave
+  37.7 MB `422` bodies. `Engine::new()` (the server, `--check`, library
+  users) now keeps one diagnostic per place in the mapping, with how often
+  it occurred and its first three items:
+  `error [REQUIRED_MISSING] InvoiceLine.ID: required value is missing (20000 items: 1, 2, 3, …)`.
+  `krab-cli` (`Engine::with_full_diagnostics()`) keeps every occurrence and
+  now names its item (`(item 5)`). `MappingDiagnostic` gains `count` and
+  `items`; generated readers and writers take a `&mut Diagnostics`.
 - The UBL mappings (and XRechnung and Peppol, which inherit them) wrote the
   payment means text (BT-82), the card (BG-18) and the mandate (BT-89,
   BT-91) into every `PaymentMeans` of an invoice with several accounts,

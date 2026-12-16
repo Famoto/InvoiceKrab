@@ -53,6 +53,14 @@
 //! `root_ns`) and local name (`root`), it is checked on every read — whether
 //! the source format was auto-detected or named explicitly — and it is what
 //! auto-detection matches. **Inherited** whole, like `[meta.schema]`.
+//!
+//! # Routes
+//!
+//! `[meta.route]` ([`RouteMeta`]) makes the spoke a member of a route: a
+//! target name, such as `ubl`, that several spokes answer to. Writing to the
+//! route writes the member whose `when` holds for the hub, or the one member
+//! without `when` (UBL `Invoice` vs `CreditNote` by document type code, #48).
+//! Checked across spokes by [`crate::route`]. Never inherited.
 
 use std::collections::BTreeMap;
 
@@ -170,6 +178,21 @@ pub struct SampleMeta {
     pub source: Option<String>,
 }
 
+/// The `[meta.route]` table: the spoke answers to a target name that several
+/// spokes share, picked by hub values on write.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteMeta {
+    /// The target name callers may ask for in place of a spoke (`ubl`).
+    pub name: String,
+    /// The root hub values that pick this spoke, in the [`Condition`] forms
+    /// of `match`. Absent on the route's default member.
+    ///
+    /// [`Condition`]: crate::cond::Condition
+    #[serde(default)]
+    pub when: Option<BTreeMap<String, crate::cond::Condition>>,
+}
+
 /// The parsed `[meta]` table of a spoke mapping file.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -233,6 +256,9 @@ pub struct MappingMeta {
     /// setting wins. Inherited key by key from the parent mapping.
     #[serde(default)]
     pub defaults: Option<MetaDefaults>,
+    /// The route this spoke is a member of. Never inherited.
+    #[serde(default)]
+    pub route: Option<RouteMeta>,
 }
 
 impl MappingMeta {

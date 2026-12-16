@@ -39,6 +39,7 @@
 //! no runtime interpretation and no hand-written model code: everything
 //! downstream of the TOML is generated.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +48,7 @@ use einvoice_dsl::ir::MappingIr;
 use einvoice_dsl::{
     IdentityMeta, LoadedSpoke, SchemaMeta, Severity, SourceModelMeta, SpokeContract,
     SpokeDedupPlan, SpokeModule, check_derivations, compile, generate_hub_with, load_config,
-    plan_spoke_dedup, render_contract, spoke_contract,
+    plan_spoke_dedup, render_contract, spoke_contract, when_expr,
 };
 
 /// One discovered spoke: its meta-derived names plus its compiled artifacts.
@@ -258,7 +259,7 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
         "// One entry per `config/mappings/*.toml`; names derive from `[meta].doc_format`.\n\n",
     );
 
-    out.push_str("use einvoice_transformator::result::MappingResult;\n");
+    out.push_str("use einvoice_transformator::result::Diagnostics;\n");
     out.push_str("use hub::CompactHub;\n\n");
 
     // Structs modules shared by spokes with identical synthesized source models.
@@ -441,6 +442,8 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
 
     out.push_str("}\n\n");
 
+    emit_routes(&mut out, spokes);
+
     for spoke in spokes {
         let _ = writeln!(
             out,
@@ -457,13 +460,13 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
     out.push_str("/// Deserializes `bytes` for `spoke` and runs its generated reader; owned\n");
     out.push_str("/// bytes are freed as soon as they are parsed.\n");
     out.push_str(
-        "pub fn read(spoke: Spoke, bytes: std::borrow::Cow<'_, [u8]>) -> Result<MappingResult<CompactHub>, quick_xml::DeError> {\n",
+        "pub fn read(spoke: Spoke, bytes: std::borrow::Cow<'_, [u8]>, diagnostics: &mut Diagnostics) -> Result<CompactHub, quick_xml::DeError> {\n",
     );
     out.push_str("    match spoke {\n");
     for spoke in spokes {
         let _ = writeln!(
             out,
-            "        Spoke::{v} => {{\n            let source = {s}::from_xml(&bytes)?;\n            drop(bytes);\n            Ok({s}::read(source))\n        }}",
+            "        Spoke::{v} => {{\n            let source = {s}::from_xml(&bytes)?;\n            drop(bytes);\n            Ok({s}::read(source, diagnostics))\n        }}",
             v = spoke.variant,
             s = spoke.slug
         );
@@ -476,13 +479,13 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
     out.push_str("/// Runs `spoke`'s generated writer over `hub` and serializes to XML, into a\n");
     out.push_str("/// buffer reserved for `capacity` bytes.\n");
     out.push_str(
-        "pub fn write(spoke: Spoke, hub: CompactHub, capacity: usize) -> Result<MappingResult<String>, quick_xml::SeError> {\n",
+        "pub fn write(spoke: Spoke, hub: CompactHub, capacity: usize, diagnostics: &mut Diagnostics) -> Result<String, quick_xml::SeError> {\n",
     );
     out.push_str("    match spoke {\n");
     for spoke in spokes {
         let _ = writeln!(
             out,
-            "        Spoke::{v} => {{\n            let written = {s}::write(hub);\n            let xml = match written.value {{\n                Some(source) => Some({s}::to_xml(&source, capacity)?),\n                None => None,\n            }};\n            Ok(MappingResult::new(xml, written.diagnostics))\n        }}",
+            "        Spoke::{v} => {s}::to_xml(&{s}::write(hub, diagnostics), capacity),",
             v = spoke.variant,
             s = spoke.slug
         );
@@ -491,6 +494,81 @@ fn generate_dispatch(spokes: &[Spoke], plan: &SpokeDedupPlan) -> String {
     out.push_str("}\n\n");
 
     out
+}
+
+/// Emits the public `Route` enum: a variant per `[meta.route]` name, its
+/// members, and `pick`, which tests the members' `when`s against the hub and
+/// falls back to the default (E122 has checked there is exactly one, and
+/// that no two `when`s can hold together).
+fn emit_routes(out: &mut String, spokes: &[Spoke]) {
+    let mut routes: BTreeMap<&str, Vec<&Spoke>> = BTreeMap::new();
+    for spoke in spokes {
+        if let Some(route) = &spoke.ir.meta.route {
+            routes.entry(route.name.as_str()).or_default().push(spoke);
+        }
+    }
+    // The default last: `pick` returns it when no member's `when` holds.
+    for members in routes.values_mut() {
+        members.sort_by_key(|s| s.ir.meta.route.as_ref().is_some_and(|r| r.when.is_none()));
+    }
+    out.push_str(
+        "/// A target name several spokes answer to (`[meta.route]`): the hub of the\n\
+         /// document being written picks the member.\n",
+    );
+    out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum Route {\n");
+    for name in routes.keys() {
+        let _ = writeln!(out, "    /// `{name}`\n    {},", pascal_of(name));
+    }
+    out.push_str("}\n\nimpl Route {\n");
+    out.push_str("    /// Every route compiled into this build, by name.\n");
+    out.push_str("    pub const ALL: &'static [Route] = &[\n");
+    for name in routes.keys() {
+        let _ = writeln!(out, "        Route::{},", pascal_of(name));
+    }
+    out.push_str("    ];\n\n");
+    out.push_str("    /// The name callers ask for.\n    pub fn name(self) -> &'static str {\n        match self {\n");
+    for name in routes.keys() {
+        let _ = writeln!(out, "            Route::{} => {name:?},", pascal_of(name));
+    }
+    out.push_str("        }\n    }\n\n");
+    out.push_str("    /// The member spokes, the default last.\n    pub fn members(self) -> &'static [Spoke] {\n        match self {\n");
+    for (name, members) in &routes {
+        let list: Vec<String> = members
+            .iter()
+            .map(|s| format!("Spoke::{}", s.variant))
+            .collect();
+        let _ = writeln!(
+            out,
+            "            Route::{} => &[{}],",
+            pascal_of(name),
+            list.join(", ")
+        );
+    }
+    out.push_str("        }\n    }\n\n");
+    out.push_str(
+        "    /// The member whose `when` holds for `main`, else the default.\n    \
+         pub(crate) fn pick(self, main: &CompactHub) -> Spoke {\n        match self {\n",
+    );
+    for (name, members) in &routes {
+        let _ = writeln!(out, "            Route::{} => {{", pascal_of(name));
+        for spoke in members {
+            match spoke.ir.meta.route.as_ref().and_then(|r| r.when.as_ref()) {
+                Some(when) => {
+                    let _ = writeln!(
+                        out,
+                        "                if {} {{\n                    return Spoke::{};\n                }}",
+                        when_expr("main", when),
+                        spoke.variant
+                    );
+                }
+                None => {
+                    let _ = writeln!(out, "                Spoke::{}", spoke.variant);
+                }
+            }
+        }
+        out.push_str("            }\n");
+    }
+    out.push_str("        }\n    }\n}\n\n");
 }
 
 /// `items` as the elements of a Rust string-slice literal (`"a", "b"`).

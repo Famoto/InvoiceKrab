@@ -10,7 +10,7 @@ use std::path::Path;
 
 use super::{
     Args, CliError, Command, detect_source, format_list, parse_args, render_diagnostics,
-    resolve_spoke, usage, version_text,
+    resolve_spoke, resolve_target, usage, version_text,
 };
 use crate::analysis::TransformState;
 use crate::conformance::Xmllint;
@@ -196,9 +196,10 @@ fn transform(
     stdout: &mut dyn std::io::Write,
 ) -> Result<Vec<MappingDiagnostic>, CliError> {
     let bytes = read_input(&args.input, stdin)?;
-    let engine = Engine::new();
+    // The testing and dev tool: every occurrence, with its item (#89).
+    let engine = Engine::with_full_diagnostics();
 
-    let to = resolve_spoke(&args.target_format)?;
+    let to = resolve_target(&args.target_format)?;
     let from = match &args.source_format {
         Some(name) => resolve_spoke(name)?,
         None => detect_source(&bytes)?,

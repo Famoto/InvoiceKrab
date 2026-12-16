@@ -1,4 +1,4 @@
-//! Reader generation: `read(mut source: Root) -> MappingResult<MainKey>`.
+//! Reader generation: `read(source: Root, diagnostics: &mut Diagnostics) -> CompactHub`.
 //!
 //! Per node: reads the source field, applies the normalize chain, falls back
 //! through `fallbacks`, decodes/validates by `type` (through the node's `codec`
@@ -62,15 +62,14 @@ struct Target<'a> {
     alts: &'a [Vec<&'a SourceNode>],
 }
 
-/// Emits the `read(source: Root) -> MappingResult<CompactHub>` function into
-/// `out`. The record is indexed once and read in place; nothing is moved out.
+/// Emits the `read(source: Root, diagnostics: &mut Diagnostics) -> CompactHub`
+/// function into `out`. The record is indexed once and read in place; nothing is moved out.
 pub(super) fn generate_read(out: &mut String, ctx: &GenCtx, root: &str) {
     out.push_str("/// Reads the source document's record into the canonical hub.\n");
     let _ = writeln!(
         out,
-        "pub fn read(source: {root}) -> MappingResult<CompactHub> {{"
+        "pub fn read(source: {root}, diagnostics: &mut Diagnostics) -> CompactHub {{"
     );
-    out.push_str("    let mut diagnostics: Vec<MappingDiagnostic> = Vec::new();\n");
     out.push_str("    let mut main = CompactHub::default();\n");
     let _ = writeln!(
         out,
@@ -95,12 +94,8 @@ pub(super) fn generate_read(out: &mut String, ctx: &GenCtx, root: &str) {
                 "    {root}::demux(source.rec(), 0, {refs_arg}, &mut |node, extra| {{"
             );
         }
-        out.push_str("        diagnostics.push(MappingDiagnostic::new(\n");
-        out.push_str("            Severity::Warning,\n");
-        out.push_str("            \"MATCH_MULTIPLE\",\n");
-        out.push_str("            node,\n");
-        out.push_str("            format!(\"{extra} more item(s) match the node's selector; only the first is read\"),\n");
-        out.push_str("        ));\n");
+        out.push_str("        let site = DiagSite { severity: Severity::Warning, code: \"MATCH_MULTIPLE\", node, key: None, path: None, chain: &[], message: \"\" };\n");
+        out.push_str("        diagnostics.push(site, None, Some(format!(\"{extra} more item(s) match the node's selector; only the first is read\")));\n");
         out.push_str("    });\n");
     }
 
@@ -143,7 +138,7 @@ pub(super) fn generate_read(out: &mut String, ctx: &GenCtx, root: &str) {
     }
 
     out.push('\n');
-    out.push_str("    MappingResult::new(Some(main), diagnostics)\n");
+    out.push_str("    main\n");
     out.push_str("}\n");
 }
 
@@ -197,7 +192,7 @@ fn read_scalar_block(
         let chain_lit = if node.fallbacks.is_empty() {
             String::new()
         } else {
-            format!("vec![{}]", fallback_chain_literal(node))
+            format!("&[{}]", fallback_chain_literal(node))
         };
         // A placeholder stands for "nothing here": filtered before the
         // fallbacks (so they are tried) and after them.
@@ -229,7 +224,7 @@ fn read_scalar_block(
                 node_value(ctx, fb, start_struct, target)
             );
             let _ = writeln!(out, "{pad}    if value.is_some() {{");
-            let msg = format!("format!(\"used fallback `{fb_id}` for `{key}`\")");
+            let msg = format!("{:?}", format!("used fallback `{fb_id}` for `{key}`"));
             DiagSpec::new("Severity::Info", "FALLBACK_USED", node.id.as_str(), &msg)
                 .key(key)
                 .path(&fb.source_path)
@@ -636,12 +631,12 @@ fn read_multi_values(
     }
 }
 
-/// The `vec![...]` body of node-id string literals naming the fallback chain
+/// The `&[...]` body of node-id string literals naming the fallback chain
 /// (the primary node first, then each fallback in order).
 fn fallback_chain_literal(node: &SourceNode) -> String {
-    let mut parts = vec![format!("{:?}.to_string()", node.id.as_str())];
+    let mut parts = vec![format!("{:?}", node.id.as_str())];
     for fb in &node.fallbacks {
-        parts.push(format!("{:?}.to_string()", fb.as_str()));
+        parts.push(format!("{:?}", fb.as_str()));
     }
     parts.join(", ")
 }

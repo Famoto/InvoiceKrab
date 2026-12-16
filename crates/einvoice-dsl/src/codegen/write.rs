@@ -1,4 +1,4 @@
-//! Writer generation: `write(mut main: MainKey) -> MappingResult<Root>`.
+//! Writer generation: `write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> Root`.
 //!
 //! The inverse of the reader. Starts an empty source record and sets each
 //! canonical field at its primary `source_path`'s id, rendering the typed
@@ -127,8 +127,8 @@ struct HubVars<'a> {
     parent: Option<&'a str>,
 }
 
-/// Emits the `write(mut main: CompactHub) -> MappingResult<Root>` function into
-/// `out`: the inverse of the reader. It sets each canonical field at its
+/// Emits the `write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> Root`
+/// function into `out`: the inverse of the reader. It sets each canonical field at its
 /// primary `source_path`'s id in a fresh source record. Fallbacks and helper
 /// nodes are skipped.
 pub(super) fn generate_write(out: &mut String, ctx: &GenCtx, root: &str) {
@@ -136,9 +136,8 @@ pub(super) fn generate_write(out: &mut String, ctx: &GenCtx, root: &str) {
     out.push_str("/// so each uniquely-written value is freed once it is copied in.\n");
     let _ = writeln!(
         out,
-        "pub fn write(mut main: CompactHub) -> MappingResult<{root}> {{"
+        "pub fn write(mut main: CompactHub, diagnostics: &mut Diagnostics) -> {root} {{"
     );
-    out.push_str("    let mut diagnostics: Vec<MappingDiagnostic> = Vec::new();\n");
     let _ = writeln!(out, "    let mut source = Draft::new({root}::SIZE);");
 
     let shared = shared_hub_keys(
@@ -246,10 +245,7 @@ pub(super) fn generate_write(out: &mut String, ctx: &GenCtx, root: &str) {
     }
 
     out.push('\n');
-    let _ = writeln!(
-        out,
-        "    MappingResult::new(Some({root}(source)), diagnostics)"
-    );
+    let _ = writeln!(out, "    {root}(source)");
     out.push_str("}\n");
 }
 
@@ -654,8 +650,8 @@ fn valued_element_guard(
 }
 
 /// The `bool` expression testing a `when` against the hub variable `hub`
-/// (E130 has checked that value tests name text keys).
-fn when_expr(hub: &str, when: &std::collections::BTreeMap<String, Condition>) -> String {
+/// (E130 and E122 have checked that value tests name text keys).
+pub fn when_expr(hub: &str, when: &std::collections::BTreeMap<String, Condition>) -> String {
     let tests: Vec<String> = when
         .iter()
         .map(|(key, cond)| {

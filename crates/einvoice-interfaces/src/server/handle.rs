@@ -38,7 +38,7 @@
 
 use std::sync::LazyLock;
 
-use crate::cli::{detect_source, render_diagnostics, resolve_spoke};
+use crate::cli::{detect_source, render_diagnostics, resolve_spoke, resolve_target};
 use crate::{Engine, EngineError, Spoke};
 
 /// The computed response: status code, body, and any warning text destined
@@ -78,7 +78,7 @@ fn transform(query: &str, body: Vec<u8>) -> Result<Reply, (u16, String)> {
     let Some(to) = param(query, "to")? else {
         return Err((400, "missing required query parameter: to=<format>".into()));
     };
-    let to = resolve_spoke(&to).map_err(|e| (400, e.to_string()))?;
+    let to = resolve_target(&to).map_err(|e| (400, e.to_string()))?;
     let from = match param(query, "from")? {
         Some(name) => resolve_spoke(&name).map_err(|e| (400, e.to_string()))?,
         None => detect_source(&body).map_err(|e| (400, e.to_string()))?,
@@ -147,7 +147,11 @@ fn param(query: &str, name: &str) -> Result<Option<String>, (u16, String)> {
 /// The `GET /formats` body: a JSON array of every format name this build
 /// accepts as `to=`/`from=` values.
 pub fn formats() -> String {
-    let names: Vec<&str> = crate::Spoke::ALL.iter().map(|s| s.name()).collect();
+    let names: Vec<&str> = crate::Spoke::ALL
+        .iter()
+        .map(|s| s.name())
+        .chain(crate::Route::ALL.iter().map(|r| r.name()))
+        .collect();
     // Serializing &[&str] cannot fail.
     serde_json::to_string(&names).unwrap_or_default()
 }
@@ -317,14 +321,14 @@ mod tests {
     }
 
     #[test]
-    fn test_formats_is_json_listing_every_spoke() {
+    fn test_formats_is_json_listing_every_spoke_and_route() {
         let names: Vec<String> =
             serde_json::from_str(&formats()).expect("formats() emits valid JSON");
-        for spoke in crate::Spoke::ALL {
+        let spokes = crate::Spoke::ALL.iter().map(|s| s.name());
+        for name in spokes.chain(crate::Route::ALL.iter().map(|r| r.name())) {
             assert!(
-                names.iter().any(|n| n == spoke.name()),
-                "{} missing from {names:?}",
-                spoke.name()
+                names.iter().any(|n| n == name),
+                "{name} missing from {names:?}"
             );
         }
     }

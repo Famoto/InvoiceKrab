@@ -100,10 +100,16 @@ Denials:
 | unserializable output (engine bug)   | 500                          |
 
 Warning-severity diagnostics on success are returned in the
-`X-Krab-Warnings` response header; the 200 body is pure XML.
+`X-Krab-Warnings` response header; the 200 body is pure XML. Both carry one
+line per place in the mapping, with a count and the first items when it
+occurred more than once (`… (20000 items: 1, 2, 3, …)`), so their size is
+bounded by the mappings, not by the document. `krab-cli` lists every
+occurrence.
 
 Query values are `application/x-www-form-urlencoded`-decoded, so clients may
 percent-encode the `:` of versioned format names (`to=xrechnung-invoice%3A3.0.2`).
+`to` may also name a route (`to=ubl`), which writes the member spoke the
+document's values pick ([Routes](../../../../config/mappings/README.md#routes-one-target-several-roots)).
 
 `krab-server --healthcheck` probes the bound address from `KRAB_ADDR`, or its
 loopback (`127.0.0.1` / `[::1]`) when bound to all interfaces.

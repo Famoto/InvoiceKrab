@@ -6,8 +6,8 @@
 //! read performs — using only the compile-time spoke registry.
 
 use super::CliError;
-use crate::Spoke;
 use crate::identity::IdentityError;
+use crate::{Route, Spoke, Target};
 
 /// Resolves a human-typed format name to a [`Spoke`], case-insensitively.
 ///
@@ -25,6 +25,25 @@ use crate::identity::IdentityError;
 pub fn resolve_spoke(name: &str) -> Result<Spoke, CliError> {
     let names: Vec<&str> = Spoke::ALL.iter().map(|s| s.name()).collect();
     resolve_name(name, &names).map(|index| Spoke::ALL[index])
+}
+
+/// Resolves a target format name: a spoke's, as [`resolve_spoke`] does, or
+/// a route's ([`Route::name`]), which picks its member from the document.
+///
+/// # Errors
+///
+/// As [`resolve_spoke`], listing the route names among the known ones.
+pub fn resolve_target(name: &str) -> Result<Target, CliError> {
+    let names: Vec<&str> = Spoke::ALL
+        .iter()
+        .map(|s| s.name())
+        .chain(Route::ALL.iter().map(|r| r.name()))
+        .collect();
+    let index = resolve_name(name, &names)?;
+    Ok(match Spoke::ALL.get(index) {
+        Some(&spoke) => spoke.into(),
+        None => Route::ALL[index - Spoke::ALL.len()].into(),
+    })
 }
 
 /// The index in `names` of the display name `name` selects (see
@@ -269,6 +288,17 @@ mod tests {
             let err = detect_source(doc).unwrap_err();
             assert!(matches!(err, CliError::AmbiguousSource(_)));
         }
+    }
+
+    #[test]
+    fn test_resolve_target_names_spokes_and_routes() {
+        for &spoke in Spoke::ALL {
+            assert_eq!(resolve_target(spoke.name()).unwrap(), Target::Spoke(spoke));
+        }
+        for &route in Route::ALL {
+            assert_eq!(resolve_target(route.name()).unwrap(), Target::Route(route));
+        }
+        assert!(resolve_target("no-such-format").is_err());
     }
 
     #[test]

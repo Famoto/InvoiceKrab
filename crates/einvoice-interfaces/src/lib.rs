@@ -44,7 +44,7 @@
 
 use std::borrow::Cow;
 
-use einvoice_transformator::result::{MappingDiagnostic, MappingResult, Severity};
+use einvoice_transformator::result::{Detail, DiagSite, Diagnostics, MappingResult, Severity};
 
 pub mod analysis;
 pub mod cli;
@@ -71,9 +71,9 @@ mod generated {
     include!(concat!(env!("OUT_DIR"), "/spokes.rs"));
 }
 
-pub use generated::Spoke;
 use generated::hub::CompactHub;
 pub use generated::hub::MainKey;
+pub use generated::{Route, Spoke};
 
 /// A failure at the crate boundary: the bytes are not a document of the source
 /// format, or could not be parsed or rendered.
@@ -122,15 +122,64 @@ fn deserialize_problem(error: &quick_xml::DeError) -> String {
     }
 }
 
-/// The transformation engine. Stateless and cheap to construct; all mapping logic
-/// lives in the generated code linked at build time.
+/// What to write: one spoke, or a [`Route`] whose member the document picks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// This spoke.
+    Spoke(Spoke),
+    /// The route's member whose `when` holds for the hub being written, else
+    /// its default ([`Route::members`] lists it last).
+    Route(Route),
+}
+
+impl From<Spoke> for Target {
+    fn from(spoke: Spoke) -> Self {
+        Target::Spoke(spoke)
+    }
+}
+
+impl From<Route> for Target {
+    fn from(route: Route) -> Self {
+        Target::Route(route)
+    }
+}
+
+/// The transformation engine. Cheap to construct; all mapping logic lives in
+/// the generated code linked at build time. Its one setting is how much of
+/// the diagnostics it keeps ([`Detail`]).
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Engine;
+pub struct Engine {
+    detail: Detail,
+}
 
 impl Engine {
-    /// Creates an engine.
+    /// Creates an engine that reports each kind of diagnostic once: one entry
+    /// per place in the mapping, with how often it occurred and the first
+    /// items ([`Detail::Summary`]). Its diagnostics take memory bounded by the
+    /// mappings, whatever the document holds, so a server's reservation per
+    /// body holds (#89).
     pub fn new() -> Self {
-        Engine
+        Engine::default()
+    }
+
+    /// Creates an engine that reports every occurrence of every diagnostic
+    /// ([`Detail::Full`]), as `krab-cli` does. Its diagnostics grow with the
+    /// document: a document of many empty items yields many diagnostics each.
+    pub fn with_full_diagnostics() -> Self {
+        Engine {
+            detail: Detail::Full,
+        }
+    }
+
+    /// Runs `run` with a fresh collector and returns its value with the
+    /// collected diagnostics.
+    fn collect<T>(
+        &self,
+        run: impl FnOnce(&mut Diagnostics) -> Result<T, EngineError>,
+    ) -> Result<MappingResult<T>, EngineError> {
+        let mut diagnostics = Diagnostics::new(self.detail);
+        let value = run(&mut diagnostics)?;
+        Ok(MappingResult::new(Some(value), diagnostics.finish()))
     }
 
     /// Verifies that `bytes` is a document of `spoke` ([`Spoke::identity`]),
@@ -151,7 +200,7 @@ impl Engine {
         spoke: Spoke,
         bytes: &[u8],
     ) -> Result<MappingResult<MainKey>, EngineError> {
-        Ok(into_main(self.read(spoke, encoding::to_utf8(bytes)?)?))
+        self.collect(|d| Ok(read(spoke, encoding::to_utf8(bytes)?, d)?.into()))
     }
 
     /// [`Engine::to_hub`] taking the document by value: its bytes are freed
@@ -166,42 +215,11 @@ impl Engine {
         spoke: Spoke,
         bytes: Vec<u8>,
     ) -> Result<MappingResult<MainKey>, EngineError> {
-        Ok(into_main(self.read_owned(spoke, bytes)?))
+        self.collect(|d| Ok(read_owned(spoke, bytes, d)?.into()))
     }
 
-    /// [`Engine::to_hub_owned`] into the packed hub.
-    fn read_owned(
-        &self,
-        spoke: Spoke,
-        bytes: Vec<u8>,
-    ) -> Result<MappingResult<CompactHub>, EngineError> {
-        let utf8 = match encoding::to_utf8(&bytes)? {
-            Cow::Owned(transcoded) => {
-                drop(bytes);
-                transcoded
-            }
-            Cow::Borrowed(_) => bytes,
-        };
-        self.read(spoke, Cow::Owned(utf8))
-    }
-
-    /// [`Engine::to_hub`] into the packed hub.
-    fn read(
-        &self,
-        spoke: Spoke,
-        bytes: Cow<'_, [u8]>,
-    ) -> Result<MappingResult<CompactHub>, EngineError> {
-        spoke
-            .identity()
-            .check(&bytes)
-            .map_err(|error| EngineError::Identity {
-                format: spoke.name(),
-                error,
-            })?;
-        Ok(generated::read(spoke, bytes)?)
-    }
-
-    /// Runs `spoke`'s generated writer over `hub` and serializes the result to
+    /// Runs the generated writer of `to` (a [`Spoke`], or the member of a
+    /// [`Route`] that `hub` picks) over `hub` and serializes the result to
     /// XML, carrying through the writer's diagnostics. EN 16931 totals the hub
     /// lacks are first derived by their calculation rules
     /// ([`MainKey::derive_missing`]), each reported as a `VALUE_DERIVED` info
@@ -219,10 +237,10 @@ impl Engine {
     /// serialized.
     pub fn from_hub(
         &self,
-        spoke: Spoke,
+        to: impl Into<Target>,
         hub: MainKey,
     ) -> Result<MappingResult<String>, EngineError> {
-        self.from_hub_with_capacity(spoke, hub, 0)
+        self.from_hub_with_capacity(to, hub, 0)
     }
 
     /// [`Engine::from_hub`] writing into a buffer reserved for `capacity`
@@ -234,73 +252,16 @@ impl Engine {
     /// As [`Engine::from_hub`].
     pub fn from_hub_with_capacity(
         &self,
-        spoke: Spoke,
+        to: impl Into<Target>,
         hub: MainKey,
         capacity: usize,
     ) -> Result<MappingResult<String>, EngineError> {
-        self.write(spoke, hub.into(), capacity)
+        self.collect(|d| write(to.into(), hub.into(), capacity, d))
     }
 
-    /// [`Engine::from_hub_with_capacity`] from the packed hub.
-    fn write(
-        &self,
-        spoke: Spoke,
-        mut hub: CompactHub,
-        capacity: usize,
-    ) -> Result<MappingResult<String>, EngineError> {
-        // EN 16931 totals the hub lacks are computed by their calculation
-        // rules (`config/derivations.toml`) before the writer runs.
-        let mut checks: Vec<MappingDiagnostic> = hub
-            .derive_missing()
-            .into_iter()
-            .map(|(label, rule)| {
-                let mut d = MappingDiagnostic::new(
-                    Severity::Info,
-                    "VALUE_DERIVED",
-                    rule,
-                    format!("`{label}` was absent and is derived by {rule}"),
-                );
-                d.canonical_key = Some(label.to_string());
-                d
-            })
-            .collect();
-        // Totals the hub carries are checked against the same rules, derived
-        // operands included: a contradiction is never written silently.
-        checks.extend(hub.check_derived().into_iter().map(
-            |(label, rule, is_error, carried, computed)| {
-                let severity = if is_error {
-                    Severity::Error
-                } else {
-                    Severity::Warning
-                };
-                let mut d = MappingDiagnostic::new(
-                    severity,
-                    "VALUE_INCONSISTENT",
-                    rule,
-                    match computed {
-                        Some(computed) => {
-                            format!("`{label}` is {carried} but {rule} computes {computed}")
-                        }
-                        None => format!(
-                            "`{label}` is {carried} but {rule} cannot be computed: \
-                             the result exceeds the decimal range"
-                        ),
-                    },
-                );
-                d.canonical_key = Some(label.to_string());
-                d
-            },
-        ));
-        let mut written = generated::write(spoke, hub, capacity)?;
-        if !checks.is_empty() {
-            written.diagnostics.splice(0..0, checks);
-        }
-        Ok(written)
-    }
-
-    /// Transforms `bytes` from the `from` spoke to the `to` spoke through the
-    /// canonical hub (the N–1–N path). Diagnostics from the read half and the
-    /// write half are concatenated in order.
+    /// Transforms `bytes` from the `from` spoke to the `to` spoke (or route)
+    /// through the canonical hub (the N–1–N path). Diagnostics from the read half and the
+    /// write half are collected in order.
     ///
     /// # Errors
     ///
@@ -309,11 +270,14 @@ impl Engine {
     pub fn transform(
         &self,
         from: Spoke,
-        to: Spoke,
+        to: impl Into<Target>,
         bytes: &[u8],
     ) -> Result<MappingResult<String>, EngineError> {
         let hint = output_hint(bytes.len());
-        self.write_read(to, self.read(from, encoding::to_utf8(bytes)?)?, hint)
+        self.collect(|d| {
+            let hub = read(from, encoding::to_utf8(bytes)?, d)?;
+            write(to.into(), hub, hint, d)
+        })
     }
 
     /// [`Engine::transform`] taking the document by value, freed once parsed
@@ -325,34 +289,103 @@ impl Engine {
     pub fn transform_owned(
         &self,
         from: Spoke,
-        to: Spoke,
+        to: impl Into<Target>,
         bytes: Vec<u8>,
     ) -> Result<MappingResult<String>, EngineError> {
         let hint = output_hint(bytes.len());
-        self.write_read(to, self.read_owned(from, bytes)?, hint)
-    }
-
-    /// The write half of a transform: writes the hub `read` produced as `to`,
-    /// after the read half's diagnostics.
-    fn write_read(
-        &self,
-        to: Spoke,
-        read: MappingResult<CompactHub>,
-        hint: usize,
-    ) -> Result<MappingResult<String>, EngineError> {
-        let Some(hub) = read.value else {
-            return Ok(MappingResult::new(None, read.diagnostics));
-        };
-        let written = self.write(to, hub, hint)?;
-        let mut diagnostics = read.diagnostics;
-        diagnostics.extend(written.diagnostics);
-        Ok(MappingResult::new(written.value, diagnostics))
+        self.collect(|d| {
+            let hub = read_owned(from, bytes, d)?;
+            write(to.into(), hub, hint, d)
+        })
     }
 }
 
-/// A read into the packed hub as the public [`MainKey`].
-fn into_main(read: MappingResult<CompactHub>) -> MappingResult<MainKey> {
-    MappingResult::new(read.value.map(MainKey::from), read.diagnostics)
+/// [`Engine::to_hub_owned`] into the packed hub.
+fn read_owned(
+    spoke: Spoke,
+    bytes: Vec<u8>,
+    diagnostics: &mut Diagnostics,
+) -> Result<CompactHub, EngineError> {
+    let utf8 = match encoding::to_utf8(&bytes)? {
+        Cow::Owned(transcoded) => {
+            drop(bytes);
+            transcoded
+        }
+        Cow::Borrowed(_) => bytes,
+    };
+    read(spoke, Cow::Owned(utf8), diagnostics)
+}
+
+/// [`Engine::to_hub`] into the packed hub.
+fn read(
+    spoke: Spoke,
+    bytes: Cow<'_, [u8]>,
+    diagnostics: &mut Diagnostics,
+) -> Result<CompactHub, EngineError> {
+    spoke
+        .identity()
+        .check(&bytes)
+        .map_err(|error| EngineError::Identity {
+            format: spoke.name(),
+            error,
+        })?;
+    Ok(generated::read(spoke, bytes, diagnostics)?)
+}
+
+/// [`Engine::from_hub_with_capacity`] from the packed hub.
+fn write(
+    to: Target,
+    mut hub: CompactHub,
+    capacity: usize,
+    diagnostics: &mut Diagnostics,
+) -> Result<String, EngineError> {
+    // EN 16931 totals the hub lacks are computed by their calculation
+    // rules (`config/derivations.toml`) before the writer runs.
+    for (label, rule) in hub.derive_missing() {
+        let site = DiagSite {
+            severity: Severity::Info,
+            code: "VALUE_DERIVED",
+            node: rule,
+            key: Some(label),
+            path: None,
+            chain: &[],
+            message: "",
+        };
+        let message = format!("`{label}` was absent and is derived by {rule}");
+        diagnostics.push(site, None, Some(message));
+    }
+    // Totals the hub carries are checked against the same rules, derived
+    // operands included: a contradiction is never written silently.
+    for (label, rule, is_error, carried, computed) in hub.check_derived() {
+        let site = DiagSite {
+            severity: if is_error {
+                Severity::Error
+            } else {
+                Severity::Warning
+            },
+            code: "VALUE_INCONSISTENT",
+            node: rule,
+            key: Some(label),
+            path: None,
+            chain: &[],
+            message: "",
+        };
+        let message = match computed {
+            Some(computed) => format!("`{label}` is {carried} but {rule} computes {computed}"),
+            None => format!(
+                "`{label}` is {carried} but {rule} cannot be computed: \
+                 the result exceeds the decimal range"
+            ),
+        };
+        diagnostics.push(site, None, Some(message));
+    }
+    // A route's member is picked from the hub as it is written, derived
+    // values included.
+    let spoke = match to {
+        Target::Spoke(spoke) => spoke,
+        Target::Route(route) => route.pick(&hub),
+    };
+    Ok(generated::write(spoke, hub, capacity, diagnostics)?)
 }
 
 /// The output buffer to reserve for a document read from `input_len` bytes:
@@ -892,6 +925,30 @@ mod tests {
     /// Markup characters in free-text values survive the generated writers
     /// and readers: every sample read, its free-text fields spiced, written
     /// as every target and read back as that target.
+    /// A route writes what one of its members writes, for every sample.
+    #[test]
+    fn test_a_route_writes_as_one_of_its_members() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let engine = Engine::new();
+        let mut checked = 0;
+        for &route in Route::ALL {
+            let members = route.members();
+            for &reader in Spoke::ALL {
+                for &file in reader.samples() {
+                    let bytes = std::fs::read(root.join(file)).expect(file);
+                    let routed = engine.transform(reader, route, &bytes).expect(file).value;
+                    let as_member = |&member: &Spoke| {
+                        engine.transform(reader, member, &bytes).expect(file).value
+                    };
+                    let matches = members.iter().filter(|m| as_member(m) == routed).count();
+                    assert!(matches >= 1, "{file} to {}", route.name());
+                    checked += 1;
+                }
+            }
+        }
+        assert!(Route::ALL.is_empty() || checked > 0);
+    }
+
     #[test]
     fn test_markup_round_trips_through_every_writer_and_reader() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -913,9 +970,8 @@ mod tests {
                     line.item_name = Some(raw.into());
                 }
                 for &target in Spoke::ALL {
-                    let xml = generated::write(target, hub.clone().into(), 0)
-                        .expect(file)
-                        .value
+                    let mut diagnostics = Diagnostics::new(Detail::Full);
+                    let xml = generated::write(target, hub.clone().into(), 0, &mut diagnostics)
                         .expect(file);
                     let back = engine
                         .to_hub(target, xml.as_bytes())
@@ -975,18 +1031,19 @@ mod tests {
         ];
         for (name, doc, want) in cases {
             assert!(doc != ubl, "edge case `{name}` changed nothing");
-            let got = match generated::read(Spoke::UblInvoice, doc.as_bytes().into()) {
-                Ok(read) => {
-                    let hub = read.value.expect("reader always yields a hub");
-                    let codes: Vec<_> = read
-                        .diagnostics
-                        .iter()
-                        .map(|d| d.code.to_string())
-                        .collect();
-                    format!("{:?} {:?} {codes:?}", hub.invoice_number, hub.invoice_note)
-                }
-                Err(e) => e.to_string(),
-            };
+            let mut diagnostics = Diagnostics::new(Detail::Full);
+            let got =
+                match generated::read(Spoke::UblInvoice, doc.as_bytes().into(), &mut diagnostics) {
+                    Ok(hub) => {
+                        let codes: Vec<_> = diagnostics
+                            .finish()
+                            .iter()
+                            .map(|d| d.code.to_string())
+                            .collect();
+                        format!("{:?} {:?} {codes:?}", hub.invoice_number, hub.invoice_note)
+                    }
+                    Err(e) => e.to_string(),
+                };
             assert_eq!(got, want, "edge case `{name}`");
         }
     }

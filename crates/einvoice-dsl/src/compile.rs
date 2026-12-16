@@ -4,8 +4,8 @@
 //! normalized [`MappingIr`], derive the shared canonical hub from the union of
 //! their canonical keys, validate every spoke against the source metadata and
 //! the hub, then check the spokes' `required` write routes against each other
-//! (`W095`: a required key no other spoke supplies) and their document
-//! identities (`E120`, `E121`). All diagnostics from every stage are aggregated
+//! (`W095`: a required key no other spoke supplies), their document
+//! identities (`E120`, `E121`) and their routes (`E122`). All diagnostics from every stage are aggregated
 //! into one [`CompileOutput`] (R9: never first-error-only), in deterministic
 //! order.
 //!
@@ -111,6 +111,9 @@ pub fn compile(spokes: &[SpokeInput], codecs: &CodecTable) -> CompileOutput {
     // spokes that share a root (E121), so every read and every auto-detection
     // has exactly one answer.
     diagnostics.extend(check_identities(&irs));
+
+    // Stage: routes — target names several spokes answer to (`E122`).
+    diagnostics.extend(crate::route::check_routes(&irs, &hub));
 
     CompileOutput {
         irs,
