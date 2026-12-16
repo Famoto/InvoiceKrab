@@ -581,7 +581,9 @@ fn check_pair(
         refused: Vec::new(),
     };
     let declared_refusal = schema.refuses.contains(&file);
-    let written = Engine::new()
+    // Full diagnostics: `drop_unplaced` needs one `NO_TARGET` per value, and
+    // the summary keeps one per mapping site with a count.
+    let written = Engine::with_full_diagnostics()
         .from_hub(target, hub.clone())
         .map_err(|e| vec![e.to_string()]);
     // Values the target's alternatives had no place for (`NO_TARGET`

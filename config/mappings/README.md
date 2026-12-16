@@ -1301,6 +1301,10 @@ root = "CreditNote"
 cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 
+[meta.ns_defaults]
+leaf = "cbc"
+aggregate = "cac"
+
 [meta.route]
 name = "ubl"
 when = { InvoiceTypeCode = ["381", "396", "532"] }
@@ -1329,7 +1333,7 @@ route; `ubl-invoice` and `ubl-creditnote` can still be named directly.
 
 | Field | Purpose |
 |-------|---------|
-| `name` | The target name. It may not be a format's name or bare prefix (`ubl-invoice`). |
+| `name` | The target name: ASCII letters, digits, `-` and `_`, starting with a letter. It may not be a format's name or bare prefix (`ubl-invoice`), nor differ from another route's name only in case or punctuation (`my-doc`, `My_Doc`). |
 | `when` | Root hub keys and the [condition forms](#structural-matching-one-element-several-nodes) their values must meet (`"381"`, a list, `{ present = … }`), as in an [alternative](#alternatives-one-value-several-possible-elements)'s `when`. Absent on the route's default. |
 
 Every route has exactly one member without `when`, its default. The members'
@@ -1577,7 +1581,7 @@ Validation reports **every** problem in one run, never just the first error.
 | `E101` | A sample has no reader: its `source` names no emitted spoke, or it is declared on an inherit-only base without a `source` |
 | `E120` | A malformed `[meta.identity]`: `profile` without `profiles` (or the reverse), `version` without `versions` (or the reverse), an attribute with no accepted value, a path segment or attribute that is no XML name, or an empty or whitespace-padded value |
 | `E121` | Two emitted spokes share a root (namespace URI and local name) without the same `profile` element and disjoint `profiles`: a document could be read as either |
-| `E122` | A route without exactly one member without `when`; an empty route `when`, or an entry that names no root scalar hub key, tests a decimal or boolean key for a value, or is a reference; two members whose `when`s can both hold; a route name that is no identifier or is a format's name or bare prefix |
+| `E122` | A route without exactly one member without `when`; an empty route `when`, or an entry that names no root scalar hub key, tests a decimal or boolean key for a value, or is a reference; two members whose `when`s can both hold; a route name that is no identifier (ASCII letters, digits, `-`, `_`, from a letter), is `self`, is a format's name or bare prefix, or differs from another route's name only in case or punctuation |
 | `E110` | A derivation target is no fitting canonical key (a computed total: a root `decimal`; a `value`: a scalar key), or a total is computed by more than one rule |
 | `E111` | A `sum` names no `decimal` key of a root collection |
 | `E112` | A `where` key is unknown, or its literal does not fit the key's type |

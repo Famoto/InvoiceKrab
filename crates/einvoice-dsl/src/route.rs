@@ -10,8 +10,10 @@
 //!   empty, or whose entry is no text test of a root hub key (the checks of
 //!   alternatives, [`crate::alt::when_entry_problem`]); two members whose
 //!   `when`s can hold together (they must test one key with conditions that
-//!   exclude each other); or a name that is no identifier or that a format
-//!   name already answers to.
+//!   exclude each other); a name that is no identifier or that a format
+//!   name already answers to; or two names alike but for case and
+//!   punctuation, which `to` and the generated `Route` variants could not
+//!   tell apart.
 
 use std::collections::BTreeMap;
 
@@ -48,12 +50,41 @@ pub fn check_routes(irs: &BTreeMap<String, MappingIr>, hub: &CanonicalModel) -> 
                 .unwrap_or_else(|| format!("{}:{}", meta.doc_format, meta.format_version))
         })
         .collect();
+    // A route's `Route` variant is its name's letters and digits in
+    // PascalCase, and `to` matches names case-insensitively, so names alike in
+    // those would be one route to a caller and two variants to the compiler.
+    let mut keys: BTreeMap<String, &str> = BTreeMap::new();
     for (name, members) in routes(irs) {
         let first = members[0].0;
-        if crate::slug_of(name).is_err() {
+        // `:` would read as a format version when `to` is resolved.
+        let identifier = name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !identifier {
             diags.push(error(
                 first,
-                format!("route name `{name}` is no identifier"),
+                format!(
+                    "route name `{name}` is no identifier: use ASCII letters, digits, `-` \
+                     and `_`, starting with a letter"
+                ),
+            ));
+        }
+        let key: String = name
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        if key == "self" {
+            diags.push(error(
+                first,
+                format!("route name `{name}` is reserved: its variant would be `Self`"),
+            ));
+        }
+        if let Some(other) = keys.insert(key, name) {
+            diags.push(error(
+                first,
+                format!("route names `{other}` and `{name}` differ only in case or punctuation"),
             ));
         }
         // A format name answers to itself and to its bare prefix.
@@ -220,5 +251,23 @@ mod tests {
         assert!(out[0].contains("format `invoice:1`"), "{out:?}");
         let out = messages(&[("invoice", "[meta.route]\nname = \"--\"")]);
         assert!(out[0].contains("no identifier"), "{out:?}");
+        let out = messages(&[("invoice", "[meta.route]\nname = \"doc:2\"")]);
+        assert!(out[0].contains("no identifier"), "{out:?}");
+        let out = messages(&[("invoice", "[meta.route]\nname = \"Self\"")]);
+        assert!(out[0].contains("reserved"), "{out:?}");
+    }
+
+    #[test]
+    fn test_route_names_alike_but_for_case_or_punctuation_are_refused() {
+        for (a, b) in [("doc", "DOC"), ("my-doc", "my_doc"), ("doc-1", "doc1")] {
+            let a = format!("[meta.route]\nname = \"{a}\"");
+            let b = format!("[meta.route]\nname = \"{b}\"");
+            let out = messages(&[("invoice", &a), ("credit", &b)]);
+            assert_eq!(out.len(), 1, "{out:?}");
+            assert!(
+                out[0].contains("differ only in case or punctuation"),
+                "{out:?}"
+            );
+        }
     }
 }
